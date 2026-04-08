@@ -367,11 +367,11 @@ export const ENTITY_RELATION_TYPES = ["uses", "manages", "deployed_on", "connect
 const ENTITY_PATTERNS: { type: string; regex: RegExp; normalize?: (m: string) => string }[] = [
   { type: "ip", regex: /\b(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\b/g },
   { type: "domain", regex: /\b([a-z0-9][\w-]*\.(?:local|lan|de|com|net|org|io))\b/gi, normalize: (m) => m.toLowerCase() },
-  { type: "service", regex: /\b(BrainDB|Docmost|Grafana|Prometheus|Pi-hole|Cloudflare|Synapse|Matrix|Nextcloud|Paperless|InvoiceNinja|Vaultwarden|SpiderFoot|Ollama|NPM|Nginx|Traefik|UniFi|Portainer|Gitea|Bitwarden)\b/gi, normalize: (m) => m.charAt(0).toUpperCase() + m.slice(1) },
-  { type: "project", regex: /\b(BrainDB|Brain Dashboard)\b/gi },
+  { type: "service", regex: /\b(BrainDB|Grafana|Prometheus|Pi-hole|Cloudflare|Matrix|Nextcloud|Paperless|Vaultwarden|Ollama|Nginx|Traefik|UniFi|Portainer|Gitea|Bitwarden)\b/gi, normalize: (m) => m.charAt(0).toUpperCase() + m.slice(1) },
+  { type: "project", regex: /\b(BrainDB)\b/gi },
   { type: "person", regex: /\b(admin)\b/gi },
-  { type: "technology", regex: /\b(Docker|Kubernetes|SQLite|PostgreSQL|FastAPI|Streamlit|Whisper|PyAnnote|Ollama|Mistral|Claude|TypeScript|Python|Rust|React|Astro|Node\.js|Hono|Redis|FTS5|WAL)\b/gi },
-  { type: "device", regex: /\b(Unraid|GPU server|MacBook|Pi Zero|Pineapple TETRA|Synology|Nautiz X2|Raspberry Pi)\b/gi },
+  { type: "technology", regex: /\b(Docker|Kubernetes|SQLite|PostgreSQL|FastAPI|Whisper|Ollama|Mistral|Claude|TypeScript|Python|Rust|React|Astro|Node\.js|Hono|Redis|FTS5|WAL)\b/gi },
+  { type: "device", regex: /\b(server|workstation|laptop|desktop|NAS|SBC|Raspberry Pi|GPU server)\b/gi },
 ];
 
 export function extractEntitiesFromText(text: string): { name: string; type: string; context: string }[] {
