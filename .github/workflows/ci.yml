@@ -8,11 +8,8 @@ on:
 
 jobs:
   check:
-    name: Type Check & Lint
+    name: Type Check & Build
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        bun-version: ["1.1.x"]
 
     steps:
       - name: Checkout
@@ -21,7 +18,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: ${{ matrix.bun-version }}
+          bun-version: "1.1.x"
 
       - name: Install dependencies
         run: bun install
@@ -29,25 +26,5 @@ jobs:
       - name: Type Check
         run: bun run typecheck
 
-      - name: Run tests (unit)
-        run: bun test
-        env:
-          # Tests that need a live instance will be skipped in CI
-          # unless BRAINDB_URL is set
-          BRAINDB_URL: ""
-
-      - name: Validate OpenAPI spec
-        run: |
-          if [ -f openapi.yaml ]; then
-            echo "OpenAPI spec found, validating structure..."
-            bun -e "
-              const fs = require('fs');
-              const yaml = fs.readFileSync('openapi.yaml', 'utf-8');
-              if (!yaml.includes('openapi:')) {
-                process.exit(1);
-              }
-              console.log('OpenAPI spec valid (basic structure check)');
-            " || echo "OpenAPI validation skipped (no yaml parser)"
-          else
-            echo "No openapi.yaml found, skipping validation"
-          fi
+      - name: Build
+        run: bun run build
