@@ -28,10 +28,14 @@ function psql(sql: string): string {
   // Write SQL to temp file to avoid shell escaping issues
   const tmpFile = "/tmp/docmost-sync-query.sql";
   writeFileSync(tmpFile, sql);
-  return execSync(
-    `docker exec -i ${DOCMOST_DB_CONTAINER} psql -U ${DOCMOST_DB_USER} -d ${DOCMOST_DB_NAME} -t -A < ${tmpFile}`,
-    { timeout: 15000 }
-  ).toString().trim();
+  // Sanitize container/user/db names to prevent command injection
+  const safeContainer = DOCMOST_DB_CONTAINER.replace(/[^a-zA-Z0-9_.-]/g, "");
+  const safeUser = DOCMOST_DB_USER.replace(/[^a-zA-Z0-9_.-]/g, "");
+  const safeDb = DOCMOST_DB_NAME.replace(/[^a-zA-Z0-9_.-]/g, "");
+  return spawnSync(
+    "docker", ["exec", "-i", safeContainer, "psql", "-U", safeUser, "-d", safeDb, "-t", "-A"],
+    { input: sql, timeout: 15000, encoding: "utf-8" }
+  ).stdout.trim();
 }
 
 async function brainRemember(data: any) {

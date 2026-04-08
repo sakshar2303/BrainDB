@@ -750,9 +750,13 @@ async function main(): Promise<void> {
       files.push(f.trim());
     }
   } else if (flags.diff) {
-    // Git diff
-    const { execSync } = await import("child_process");
-    code = execSync(`git diff ${flags.diff}`, { encoding: "utf-8" });
+    // Git diff — sanitize input to prevent command injection
+    const diffArg = flags.diff.replace(/[;&|`$(){}!<>]/g, "");
+    if (diffArg !== flags.diff) {
+      throw new Error(`Unsafe characters in --diff argument: ${flags.diff}`);
+    }
+    const { execFileSync } = await import("child_process");
+    code = execFileSync("git", ["diff", diffArg], { encoding: "utf-8" });
     files = ["(git diff)"];
   } else {
     // Read from stdin

@@ -46,9 +46,14 @@ const MISTRAL_MODEL = "mistral-small-latest";
 
 export function sendWoL(macAddress: string, broadcast?: string): Promise<void> {
   return new Promise((resolve, reject) => {
+    // Validate MAC address format (XX:XX:XX:XX:XX:XX or XX-XX-XX-XX-XX-XX or XXXXXXXXXXXX)
+    if (!/^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$|^[0-9A-Fa-f]{12}$/.test(macAddress)) {
+      reject(new Error(`Invalid MAC address format: ${macAddress}`));
+      return;
+    }
     const mac = macAddress.replace(/[:-]/g, "");
     if (mac.length !== 12) {
-      reject(new Error(`Ungueltige MAC-Adresse: ${macAddress}`));
+      reject(new Error(`Invalid MAC address: ${macAddress}`));
       return;
     }
 

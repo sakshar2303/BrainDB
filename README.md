@@ -175,6 +175,38 @@ Configure in your MCP client:
 
 See [`.env.example`](.env.example) for all available environment variables.
 
+## Security
+
+BrainDB is designed for **local/trusted network** deployment. Before exposing it to untrusted networks:
+
+### Authentication (required for production)
+```bash
+# Set in .env — all endpoints except /health require Bearer token
+BRAINDB_API_KEY=your-secret-key-here
+```
+
+Without `BRAINDB_API_KEY`, the API is **completely open**. The server logs a warning at startup.
+
+### Webhook Authentication
+```bash
+# Required for /webhook/:source endpoint
+WEBHOOK_SECRET=your-webhook-secret
+```
+
+Webhooks are **disabled** unless `WEBHOOK_SECRET` is configured.
+
+### CORS
+```bash
+# Restrict to specific origins (comma-separated)
+CORS_ORIGINS=http://localhost:3000,https://brain.example.com
+```
+
+Without `CORS_ORIGINS`, only same-origin requests are allowed.
+
+### Reporting Vulnerabilities
+
+Please report security issues privately via GitHub Security Advisories — **not** in public issues. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and guidelines.

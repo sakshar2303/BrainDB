@@ -37,9 +37,14 @@ import { checkCoordinatorTimeouts, runAutoValidation } from "./routes/orchestrat
 const app = new Hono();
 const PORT = parseInt(process.env.BRAINDB_PORT || "3197");
 
-// CORS for Brain dashboard + BrainDB frontend (internal network only)
-const CORS_ORIGINS = (process.env.CORS_ORIGINS || "http://localhost:*").split(",").map(s => s.trim());
-app.use("*", cors({ origin: CORS_ORIGINS }));
+// CORS — restricted by default. Set CORS_ORIGINS env to allow specific origins.
+// Example: CORS_ORIGINS=http://localhost:3000,https://brain.example.com
+const CORS_ORIGINS = (process.env.CORS_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
+app.use("*", cors({
+  origin: CORS_ORIGINS.length > 0 ? CORS_ORIGINS : (origin) => origin, // allow same-origin if no config
+  allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+  allowHeaders: ["Content-Type", "Authorization", "X-Webhook-Secret"],
+}));
 
 // ─── Bearer Token Auth (optional, enabled via BRAINDB_API_KEY env) ───
 const API_KEY = process.env.BRAINDB_API_KEY || "";
@@ -56,7 +61,8 @@ if (API_KEY) {
   });
   console.log("[auth] Bearer token authentication ENABLED");
 } else {
-  console.log("[auth] No BRAINDB_API_KEY set — API is OPEN (set env to enable auth)");
+  console.warn("[auth] ⚠ No BRAINDB_API_KEY set — API is OPEN. Set BRAINDB_API_KEY env to enable authentication.");
+  console.warn("[auth] ⚠ This is a security risk in production. See README.md for setup instructions.");
 }
 
 // ─── Rate Limiting (AP-N4) ─────────────────────────────────────

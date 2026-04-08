@@ -565,11 +565,11 @@ export function sendMatrixNotification(message: string): void {
   sendMatrixMessage(MATRIX_ROOM_ID, message).catch(() => {});
 }
 
-// Log matrix status at import time
+// Log matrix status at import time — never log the token itself
 if (MATRIX_TOKEN && MATRIX_ROOM_ID) {
   console.log(`[matrix] Outgoing webhooks ENABLED → room ${MATRIX_ROOM_ID}`);
 } else {
-  console.log("[matrix] Outgoing webhooks DISABLED — set MATRIX_TOKEN + MATRIX_ROOM_ID");
+  console.log("[matrix] Outgoing webhooks DISABLED — set MATRIX_TOKEN + MATRIX_ROOM_ID env vars");
 }
 
 // ─── Mistral API Config ────────────────────────────────────────

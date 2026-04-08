@@ -660,11 +660,13 @@ app.post("/contradictions/verify-all", async (c) => {
 app.post("/webhook/:source", async (c) => {
   const source = c.req.param("source");
 
-  if (WEBHOOK_SECRET) {
-    const secret = c.req.header("X-Webhook-Secret");
-    if (secret !== WEBHOOK_SECRET) {
-      return c.json({ error: "invalid webhook secret" }, 401);
-    }
+  // Webhook authentication — ALWAYS required. Set WEBHOOK_SECRET env to configure.
+  if (!WEBHOOK_SECRET) {
+    return c.json({ error: "webhooks disabled — WEBHOOK_SECRET not configured" }, 503);
+  }
+  const secret = c.req.header("X-Webhook-Secret");
+  if (!secret || secret !== WEBHOOK_SECRET) {
+    return c.json({ error: "invalid or missing webhook secret" }, 401);
   }
 
   let body: any;
