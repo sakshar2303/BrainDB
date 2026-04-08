@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * BrainDB Neuronen Test Suite
+ * BrainDB Neuron Test Suite
  *
- * Testet alle Kernfunktionen des Neuronen-Systems:
- * 1. BrainDB API erreichbar
- * 2. Mistral API funktioniert
- * 3. Agent-Heartbeats gehen durch
- * 4. Signal-Protokoll (send + receive)
+ * Tests all core functions of the neuron system:
+ * 1. BrainDB API reachable
+ * 2. Mistral API works
+ * 3. Agent heartbeats go through
+ * 4. Signal protocol (send + receive)
  * 5. /ask Endpoint (RAG + LLM)
- * 6. Agent-Health Endpoint
- * 7. Coordinator Endpoint
+ * 6. Agent health endpoint
+ * 7. Coordinator endpoint
  *
  * Usage: npx tsx src/test-neuronen.ts
  */
@@ -54,15 +54,15 @@ async function main(): Promise<void> {
   // ─── 1. BrainDB API ─────────────────────────────────────
   console.log("1. BrainDB API");
 
-  await test("Health endpoint erreichbar", async () => {
+  await test("Health endpoint reachable", async () => {
     const data = await api("/health");
     assert(data.status === "ok", `Status: ${data.status}`);
-    assert(data.memories > 0, "Keine Memories!");
+    assert(data.memories > 0, "No memories!");
   });
 
   await test("Recall funktioniert", async () => {
     const data = await api("/recall", { query: "BrainDB", limit: 3 });
-    assert(data.results?.length > 0, "Keine Ergebnisse");
+    assert(data.results?.length > 0, "No results");
   });
 
   await test("Remember + Forget funktioniert", async () => {
@@ -73,7 +73,7 @@ async function main(): Promise<void> {
       tags: ["test", "auto-delete"],
       importance: 1,
     });
-    assert(data.id, "Keine ID zurueck");
+    assert(data.id, "No ID returned");
     // Cleanup
     await api("/forget", { id: data.id, hard: true });
   });
@@ -95,13 +95,13 @@ async function main(): Promise<void> {
       },
       body: JSON.stringify({
         model: "mistral-small-latest",
-        messages: [{ role: "user", content: "Antworte mit OK" }],
+        messages: [{ role: "user", content: "Respond with OK" }],
         max_tokens: 10,
       }),
     });
     assert(res.ok, `Mistral API ${res.status}`);
     const data = await res.json() as any;
-    assert(data.choices?.length > 0, "Keine Antwort");
+    assert(data.choices?.length > 0, "No response");
   });
 
   await test("Mistral deutsch antwortet", async () => {
@@ -114,7 +114,7 @@ async function main(): Promise<void> {
       body: JSON.stringify({
         model: "mistral-small-latest",
         messages: [
-          { role: "system", content: "Antworte auf Deutsch." },
+          { role: "system", content: "Respond concisely." },
           { role: "user", content: "Was ist 2+2?" },
         ],
         max_tokens: 50,
@@ -122,9 +122,9 @@ async function main(): Promise<void> {
     });
     const data = await res.json() as any;
     const reply = data.choices?.[0]?.message?.content ?? "";
-    assert(reply.length > 0, "Leere Antwort");
+    assert(reply.length > 0, "Empty response");
     // Sollte "4" oder "vier" enthalten
-    assert(reply.includes("4") || reply.toLowerCase().includes("vier"), `Antwort: ${reply}`);
+    assert(reply.includes("4") || reply.toLowerCase().includes("four"), `Response: ${reply}`);
   });
 
   // ─── 3. Agent Heartbeats ────────────────────────────────
@@ -170,12 +170,12 @@ async function main(): Promise<void> {
 
   await test("Signal via /inbox abrufbar", async () => {
     const data = await api(`/inbox?agent=frontal&since=2000-01-01T00:00:00&limit=10`);
-    assert(data.signals?.length > 0, "Keine Signale im Inbox");
+    assert(data.signals?.length > 0, "No signals in inbox");
   });
 
   await test("Signal via /signals abrufbar", async () => {
     const data = await api("/signals?limit=5");
-    assert(data.results?.length > 0, "Keine Signale");
+    assert(data.results?.length > 0, "No signals");
   });
 
   // ─── 5. Agent Health ────────────────────────────────────
@@ -183,11 +183,11 @@ async function main(): Promise<void> {
 
   await test("Health/agents zeigt aktive Agents", async () => {
     const data = await api("/health/agents");
-    assert(data.agents?.length > 0, "Keine Agents");
-    assert(data.active > 0, "Keine aktiven Agents");
+    assert(data.agents?.length > 0, "No agents");
+    assert(data.active > 0, "No active agents");
     // Check dass frontal als mistral-cloud registriert ist
     const frontal = data.agents.find((a: any) => a.id === "frontal");
-    assert(frontal, "Frontal nicht gefunden");
+    assert(frontal, "Frontal not found");
   });
 
   // ─── 6. Coordinator ─────────────────────────────────────
@@ -195,11 +195,11 @@ async function main(): Promise<void> {
 
   await test("Coordinate Task erstellen", async () => {
     const data = await api("/coordinate", {
-      task: "Test: Pruefe ob BrainDB gesund ist",
+      task: "Test: Check if BrainDB is healthy",
       pipeline: ["research", "verify"],
       context_budget: 500,
     });
-    assert(data.task_id, "Keine Task-ID");
+    assert(data.task_id, "No task ID");
     assert(data.status === "research", `Status: ${data.status}`);
   });
 
@@ -207,31 +207,31 @@ async function main(): Promise<void> {
     const data = await api("/route", {
       task: "code review der api.ts",
     });
-    assert(data.recommended_role, "Keine Rolle empfohlen");
-    assert(data.confidence > 0, "Keine Confidence");
+    assert(data.recommended_role, "No role recommended");
+    assert(data.confidence > 0, "No confidence");
   });
 
-  // ─── 7. /ask Endpoint (nur wenn Mistral verfuegbar) ────
+  // ─── 7. /ask Endpoint (only when Mistral is available) ────
   console.log("\n7. /ask Endpoint (RAG)");
 
   await test("/ask mit BrainDB-Kontext", async () => {
     // Dieser Test funktioniert erst nach dem Deploy mit Mistral
-    // Aktuell testet er nur ob der Endpoint erreichbar ist
+    // Currently only tests if the endpoint is reachable
     const res = await fetch(`${BRAINDB_URL}/ask`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question: "Was ist BrainDB?", max_context: 500 }),
     });
     const data = await res.json() as any;
-    // Entweder Antwort oder erwartbarer Fehler (Ollama offline)
-    assert(data.answer || data.error, "Weder Antwort noch Fehler");
+    // Either answer or expected error (Ollama offline)
+    assert(data.answer || data.error, "Neither answer nor error");
     if (data.answer) {
-      assert(data.sources?.length > 0, "Keine Quellen");
+      assert(data.sources?.length > 0, "No sources");
     }
   });
 
   // ─── Cleanup ─────────────────────────────────────────────
-  // Test-Signal aufräumen
+  // Cleanup test signal
   try {
     const data = await api("/recall", { query: `signal:${testThread}`, limit: 5 });
     for (const r of (data.results || [])) {
@@ -241,7 +241,7 @@ async function main(): Promise<void> {
 
   // ─── Summary ─────────────────────────────────────────────
   console.log(`\n${"═".repeat(46)}`);
-  console.log(`  Ergebnis: ${passed} bestanden, ${failed} fehlgeschlagen`);
+  console.log(`  Result: ${passed} passed, ${failed} failed`);
   console.log(`${"═".repeat(46)}\n`);
 
   process.exit(failed > 0 ? 1 : 0);

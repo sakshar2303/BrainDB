@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * BrainDB Orchestrator v2.0 — Multi-Agent Runden-System
+ * BrainDB Orchestrator v2.0 — Multi-Agent Round System
  *
- * Steuert echte "neuronale" Diskussionen:
- *   Runde 1: Alle Agents antworten unabhängig auf die Frage
- *   Runde 2: Alle lesen die anderen Antworten und reagieren
- *   Runde 3: Synthesizer fasst alles zur finalen Antwort zusammen
+ * Drives real "neural" discussions:
+ *   Round 1: All agents answer the question independently
+ *   Round 2: All read the other answers and react
+ *   Round 3: Synthesizer consolidates everything into the final answer
  *
  * v2 fixes:
  *   - Uses /inbox endpoint instead of scanning all memories
@@ -140,7 +140,7 @@ async function waitForResponses(thread: string, expectedFrom: string[], afterTim
 
     for (const r of newResponses) {
       seen.add(r.id);
-      console.log(`  \u2713 ${r.from} hat geantwortet (${r.body.length} Zeichen)`);
+      console.log(`  \u2713 ${r.from} responded (${r.body.length} chars)`);
     }
 
     const respondedAgents = new Set([...seen].map(id => {
@@ -157,7 +157,7 @@ async function waitForResponses(thread: string, expectedFrom: string[], afterTim
     if (elapsed > 30000 && currentPollInterval < pollInterval * 2) {
       currentPollInterval = pollInterval * 2;
       const missing = expectedFrom.filter(a => !respondedAgents.has(a));
-      console.log(`  ⏳ Warte auf: ${missing.join(", ")} (Poll: ${currentPollInterval / 1000}s)`);
+      console.log(`  Waiting for: ${missing.join(", ")} (poll: ${currentPollInterval / 1000}s)`);
     }
 
     await new Promise(resolve => setTimeout(resolve, currentPollInterval));
@@ -173,7 +173,7 @@ async function waitForResponses(thread: string, expectedFrom: string[], afterTim
 
   const missing = expectedFrom.filter(a => !timeoutResponses.some(r => r.from === a));
   if (missing.length > 0) {
-    console.log(`  ⚠️ Timeout: ${missing.join(", ")} haben nicht geantwortet`);
+    console.log(`  Timeout: ${missing.join(", ")} did not respond`);
   }
 
   return timeoutResponses;
@@ -184,31 +184,31 @@ async function runRound(config: OrchestratorConfig, roundNum: number, previousCo
   const timestamp = dbTimestamp();
 
   if (roundNum === 1) {
-    console.log(`\n Runde ${roundNum}: Frage an ${config.agents.join(", ")}...`);
+    console.log(`\n Round ${roundNum}: Question to ${config.agents.join(", ")}...`);
     await sendSignal("orchestrator", "all", config.thread, "question",
-      `[RUNDE ${roundNum}] ${config.question.slice(0, 60)}`,
-      `**ORCHESTRIERTE DISKUSSION — Runde ${roundNum}/${config.rounds}**\n\n` +
-      `**Frage:** ${config.question}\n\n` +
-      `**Anweisung:** Beantworte die Frage unabhaengig. Max 5 Saetze, konkret und praezise.`,
+      `[ROUND ${roundNum}] ${config.question.slice(0, 60)}`,
+      `**ORCHESTRATED DISCUSSION — Round ${roundNum}/${config.rounds}**\n\n` +
+      `**Question:** ${config.question}\n\n` +
+      `**Instruction:** Answer the question independently. Max 5 sentences, concrete and precise.`,
       { round: roundNum, orchestrated: true }
     );
   } else if (roundNum <= config.rounds - 1) {
-    console.log(`\n Runde ${roundNum}: Agents reagieren aufeinander...`);
+    console.log(`\n Round ${roundNum}: Agents react to each other...`);
     await sendSignal("orchestrator", "all", config.thread, "question",
-      `[RUNDE ${roundNum}] Reagiert auf die anderen Antworten`,
-      `**ORCHESTRIERTE DISKUSSION — Runde ${roundNum}/${config.rounds}**\n\n` +
-      `**Bisherige Antworten:**\n\n${previousContext}\n\n` +
-      `**Anweisung:** Lies die Antworten der anderen Agents. Wo stimmst du zu? Wo widersprichst du? Was fehlt? Max 5 Saetze.`,
+      `[ROUND ${roundNum}] React to the other answers`,
+      `**ORCHESTRATED DISCUSSION — Round ${roundNum}/${config.rounds}**\n\n` +
+      `**Previous Answers:**\n\n${previousContext}\n\n` +
+      `**Instruction:** Read the other agents' answers. Where do you agree? Where do you disagree? What is missing? Max 5 sentences.`,
       { round: roundNum, orchestrated: true }
     );
   } else {
-    console.log(`\n Runde ${roundNum}: Synthese durch ${config.synthesizer}...`);
+    console.log(`\n Round ${roundNum}: Synthesis by ${config.synthesizer}...`);
     await sendSignal("orchestrator", config.synthesizer, config.thread, "question",
-      `[SYNTHESE] Fasse die Diskussion zusammen`,
-      `**ORCHESTRIERTE DISKUSSION — SYNTHESE**\n\n` +
-      `**Urspruengliche Frage:** ${config.question}\n\n` +
-      `**Komplette Diskussion:**\n\n${previousContext}\n\n` +
-      `**Anweisung:** Fasse die Diskussion zusammen. Was ist der Konsens? Wo gibt es Dissens? Was ist die beste Antwort? Gib eine klare, finale Empfehlung.`,
+      `[SYNTHESIS] Summarize the discussion`,
+      `**ORCHESTRATED DISCUSSION — SYNTHESIS**\n\n` +
+      `**Original Question:** ${config.question}\n\n` +
+      `**Complete Discussion:**\n\n${previousContext}\n\n` +
+      `**Instruction:** Summarize the discussion. What is the consensus? Where is there dissent? What is the best answer? Give a clear, final recommendation.`,
       { round: roundNum, orchestrated: true }
     );
 
@@ -241,37 +241,37 @@ async function checkAgentHealth(agents: string[]): Promise<{ alive: string[]; de
     return { alive, dead };
   } catch {
     // API down → can't check, proceed with all
-    console.log(`  ⚠️ Health-Check nicht verfügbar — starte mit allen Agents`);
+    console.log(`  Health check not available — starting with all agents`);
     return { alive: agents, dead: [] };
   }
 }
 
 async function orchestrate(config: OrchestratorConfig): Promise<void> {
   console.log(`\n  BrainDB Orchestrator v2.1`);
-  console.log(`  Frage:    ${config.question.slice(0, 60)}...`);
+  console.log(`  Question: ${config.question.slice(0, 60)}...`);
   console.log(`  Agents:   ${config.agents.join(", ")}`);
-  console.log(`  Runden:   ${config.rounds}`);
+  console.log(`  Rounds:   ${config.rounds}`);
   console.log(`  Thread:   ${config.thread}`);
-  console.log(`  Timeout:  ${config.timeout_per_round / 1000}s pro Runde`);
-  console.log(`  Synthese: ${config.synthesizer}\n`);
+  console.log(`  Timeout:  ${config.timeout_per_round / 1000}s per round`);
+  console.log(`  Synthesis: ${config.synthesizer}\n`);
 
   // Pre-flight: check agent health
   const { alive, dead } = await checkAgentHealth(config.agents);
   if (dead.length > 0) {
-    console.log(`  ⚠️ Agents NICHT erreichbar: ${dead.join(", ")}`);
+    console.log(`  Agents NOT reachable: ${dead.join(", ")}`);
     if (alive.length === 0) {
-      console.error(`  ✗ Keine Agents online — Abbruch.`);
+      console.error(`  No agents online — aborting.`);
       process.exit(1);
     }
-    console.log(`  → Weiter mit: ${alive.join(", ")}`);
+    console.log(`  Continuing with: ${alive.join(", ")}`);
     config = { ...config, agents: alive };
   } else {
-    console.log(`  ✓ Alle Agents online`);
+    console.log(`  All agents online`);
   }
 
   await sendSignal("orchestrator", "all", config.thread, "system",
-    "Orchestrierte Diskussion gestartet",
-    `Orchestrator startet ${config.rounds}-Runden-Diskussion. Agents: ${config.agents.join(", ")}. Frage: "${config.question}"`,
+    "Orchestrated discussion started",
+    `Orchestrator starting ${config.rounds}-round discussion. Agents: ${config.agents.join(", ")}. Question: "${config.question}"`,
     { orchestrated: true }
   );
 
@@ -283,24 +283,24 @@ async function orchestrate(config: OrchestratorConfig): Promise<void> {
     allResults.push(result);
 
     const newContext = result.responses
-      .map(r => `**${r.from}** (Runde ${round}): ${r.body}`)
+      .map(r => `**${r.from}** (Round ${round}): ${r.body}`)
       .join("\n\n");
 
     allContext += (allContext ? "\n\n---\n\n" : "") + newContext;
 
     const respondedCount = result.responses.length;
     const expectedCount = round < config.rounds ? config.agents.length : 1;
-    console.log(`  ${respondedCount}/${expectedCount} Antworten in ${(result.duration_ms / 1000).toFixed(1)}s`);
+    console.log(`  ${respondedCount}/${expectedCount} responses in ${(result.duration_ms / 1000).toFixed(1)}s`);
 
     if (respondedCount === 0 && round < config.rounds) {
-      console.log(`  Keine Antworten in Runde ${round} — breche ab.`);
+      console.log(`  No answers in round ${round} — aborting.`);
       break;
     }
   }
 
-  console.log(`\n  Diskussion abgeschlossen!`);
-  console.log(`  ${allResults.reduce((sum, r) => sum + r.responses.length, 0)} Antworten in ${allResults.length} Runden`);
-  console.log(`  Gesamtzeit: ${(allResults.reduce((sum, r) => sum + r.duration_ms, 0) / 1000).toFixed(1)}s`);
+  console.log(`\n  Discussion complete!`);
+  console.log(`  ${allResults.reduce((sum, r) => sum + r.responses.length, 0)} answers in ${allResults.length} rounds`);
+  console.log(`  Total time: ${(allResults.reduce((sum, r) => sum + r.duration_ms, 0) / 1000).toFixed(1)}s`);
   console.log(`  Thread: ${config.thread}\n`);
 
   const finalSignals = await getThreadSignals(config.thread);
@@ -308,7 +308,7 @@ async function orchestrate(config: OrchestratorConfig): Promise<void> {
   // JSON output mode
   if ((config as any).outputJson) {
     // Find synthesis: last response from synthesizer, or any with SYNTHESE in body
-    const synthesis = finalSignals.find(s => s.kind !== "system" && s.body.includes("SYNTHESE"))
+    const synthesis = finalSignals.find(s => s.kind !== "system" && s.body.includes("SYNTHESIS"))
       ?? finalSignals.filter(s => s.kind !== "system" && s.from === config.synthesizer).pop()
       ?? finalSignals.filter(s => s.kind !== "system").pop();
     const output = {
@@ -327,7 +327,7 @@ async function orchestrate(config: OrchestratorConfig): Promise<void> {
     return;
   }
 
-  console.log("Komplette Diskussion:\n");
+  console.log("Complete discussion:\n");
   for (const s of finalSignals) {
     if (s.kind === "system") continue;
     console.log(`[${s.from}] (${s.kind})`);
@@ -364,7 +364,7 @@ async function main(): Promise<void> {
   if (command === "ask" || command === "discuss") {
     const question = positional.join(" ") || values.question || "";
     if (!question) {
-      console.error('Usage: orchestrator.ts ask "Deine Frage" [--agents claude,mistral,ollama] [--rounds 3]');
+      console.error('Usage: orchestrator.ts ask "your question" [--agents claude,mistral,ollama] [--rounds 3]');
       process.exit(1);
     }
 
@@ -400,16 +400,16 @@ async function main(): Promise<void> {
     console.log("BrainDB Orchestrator v2.0");
     console.log("");
     console.log("Commands:");
-    console.log('  ask "Frage"         Starte orchestrierte Diskussion');
-    console.log("  status --thread ID  Zeige Thread-Status");
+    console.log('  ask "question"      Start orchestrated discussion');
+    console.log("  status --thread ID  Show thread status");
     console.log("");
     console.log("Options:");
-    console.log("  --agents claude,mistral,ollama   Welche Agents (default: alle)");
-    console.log("  --rounds 3                       Anzahl Runden (default: 3)");
-    console.log("  --timeout 60000                  Timeout pro Runde in ms");
-    console.log("  --synthesizer mistral            Wer synthesisiert");
-    console.log("  --thread custom-id               Thread-ID (default: auto)");
-    console.log("  --output json                    JSON-Output statt Console");
+    console.log("  --agents claude,mistral,ollama   Which agents (default: all)");
+    console.log("  --rounds 3                       Number of rounds (default: 3)");
+    console.log("  --timeout 60000                  Timeout per round in ms");
+    console.log("  --synthesizer mistral            Who synthesizes");
+    console.log("  --thread custom-id               Thread ID (default: auto)");
+    console.log("  --output json                    JSON output instead of console");
   }
 }
 

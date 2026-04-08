@@ -25,3 +25,17 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Internal planning docs (not for public release)
+KONZEPT_*.md
+PLAN_*.md
+ANALYSE_*.md
+REVIEW_*.md
+EVOLUTION_KONZEPT.md
+AGENT_SIGNAL_PROTOCOL.md
+API_CONTRACT.md
+FEATURE_BACKLOG.md
+PARALLEL_PLAYBOOK.md
+
+# Legacy agents (internal reference only)
+src/agents/legacy/

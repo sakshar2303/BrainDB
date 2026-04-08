@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * BrainDB Auto-Cleanup — Läuft als Cronjob (täglich 03:00)
+ * BrainDB Auto-Cleanup — Runs as cronjob (daily 03:00)
  *
- * Entfernt:
- * - Signal-Messages älter als 24h (transiente Agent-Kommunikation)
- * - Cortex-Alerts älter als 48h (behalten: letzte 10)
- * - Error-Notes älter als 48h (behalten: letzte 5)
- * - Sentinel-Alerts (behalten: letzte 15)
- * - Duplikate (gleiche ersten 100 Zeichen Content)
+ * Removes:
+ * - Signal messages older than 24h (transient agent communication)
+ * - Cortex alerts older than 48h (keep: last 10)
+ * - Error notes older than 48h (keep: last 5)
+ * - Sentinel alerts (keep: last 15)
+ * - Duplicates (same first 100 chars of content)
  *
  * Usage: npx tsx src/cleanup-cron.ts [--dry-run]
  */
@@ -62,7 +62,7 @@ function run() {
   // 3. Error notes — keep last 5
   try {
     const errIds = db.prepare(
-      "SELECT id FROM memories WHERE content LIKE '%hat einen Fehler gemacht%' ORDER BY created_at DESC"
+      "SELECT id FROM memories WHERE content LIKE '%made an error%' ORDER BY created_at DESC"
     ).all().map((r: any) => r.id);
     if (errIds.length > 5) {
       const toDelete = errIds.slice(5);

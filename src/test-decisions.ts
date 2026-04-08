@@ -50,7 +50,7 @@ async function main() {
   const health = await api("/health");
   assert("BrainDB reachable", health.status === "ok");
   if (health.status !== "ok") {
-    console.log("\nBrainDB nicht erreichbar — Tests abgebrochen.");
+    console.log("\nBrainDB not reachable — tests aborted.");
     process.exit(1);
   }
 
@@ -83,7 +83,7 @@ async function main() {
     assert("Memory B erstellt", mem2.action === "created", `action=${mem2.action}`);
 
     // ─── Test 2: Verify both appear in recall ────────────────
-    console.log("\n2. Prüfe dass beide in /recall auftauchen...");
+    console.log("\n2. Check that both appear in /recall...");
 
     // Use type filter to narrow down results (1400+ memories in DB)
     const recall1 = await api("/recall", { query: "Test Server-Architektur Plan", type: "project", limit: 50 });
@@ -93,22 +93,22 @@ async function main() {
     assert("Memory B in Recall", foundB);
 
     // ─── Test 3: Create decision via /decide ─────────────────
-    console.log("\n3. Erstelle Decision die alte Memories superseded...");
+    console.log("\n3. Create decision that supersedes old memories...");
 
     const decision = await api("/decide", {
-      title: "Test: Entscheidung Server-Architektur",
-      content: "Entscheidung: 3 Neuronen + Claude Code. KEINE 8 Container mehr.",
+      title: "Test: Decision Server Architecture",
+      content: "Decision: 3 neurons + Claude Code. NO more 8 containers.",
       supersedes: [mem1.id, mem2.id],
       tags: ["test", "architecture", "decision"],
       agent: "test-decisions",
     });
     testIds.push(decision.id);
-    assert("Decision erstellt", decision.id != null, `id=${decision.id}`);
-    assert("Decision type korrekt", decision.endpoint === "/decide");
+    assert("Decision created", decision.id != null, `id=${decision.id}`);
+    assert("Decision type correct", decision.endpoint === "/decide");
     assert("Superseded count", decision.superseded_count === 2, `count=${decision.superseded_count}`);
 
     // ─── Test 4: Verify superseded memories filtered from recall
-    console.log("\n4. Prüfe dass superseded Memories aus /recall verschwinden...");
+    console.log("\n4. Check that superseded memories disappear from /recall...");
 
     // Small delay to ensure DB consistency
     await new Promise(r => setTimeout(r, 100));
@@ -120,12 +120,12 @@ async function main() {
 
     assert("Memory A NICHT mehr in Recall", !stillFoundA, stillFoundA ? "FEHLER: alte Memory noch sichtbar!" : "");
     assert("Memory B NICHT mehr in Recall", !stillFoundB, stillFoundB ? "FEHLER: alte Memory noch sichtbar!" : "");
-    assert("Decision IN Recall", foundDecision, !foundDecision ? "FEHLER: Decision nicht gefunden!" : "");
+    assert("Decision IN Recall", foundDecision, !foundDecision ? "ERROR: Decision not found!" : "");
 
     // ─── Test 5: Decision has relevance boost ────────────────
-    console.log("\n5. Prüfe Decision Relevance Boost...");
+    console.log("\n5. Check decision relevance boost...");
 
-    const recall3 = await api("/recall", { query: "Test Entscheidung Server-Architektur", limit: 5 });
+    const recall3 = await api("/recall", { query: "Test Decision Server Architecture", limit: 5 });
     const decisionResult = recall3.results.find((r: any) => r.id === decision.id);
     if (decisionResult) {
       assert("Decision hat relevance_v2", decisionResult.relevance_v2 != null);
@@ -133,15 +133,15 @@ async function main() {
         `v2=${decisionResult.relevance_v2}, v1=${decisionResult.relevance}`);
       assert("Decision _meta.is_decision", decisionResult._meta?.is_decision === true);
     } else {
-      assert("Decision im Recall gefunden (fuer Boost-Test)", false, "nicht gefunden");
+      assert("Decision found in recall (for boost test)", false, "not found");
     }
 
     // ─── Test 6: Superseded memories still accessible by ID ──
-    console.log("\n6. Prüfe dass superseded Memories per ID noch abrufbar...");
+    console.log("\n6. Check that superseded memories are still accessible by ID...");
 
     const directA = await api(`/memories/${mem1.id}`);
     assert("Memory A per ID abrufbar", directA.id === mem1.id);
-    assert("Memory A hat superseded_by gesetzt", directA.superseded_by === decision.id, `superseded_by=${directA.superseded_by}`);
+    assert("Memory A has superseded_by set", directA.superseded_by === decision.id, `superseded_by=${directA.superseded_by}`);
     assert("Memory A importance = 1 (minimum)", directA.importance === 1, `importance=${directA.importance}`);
 
     // ─── Test 7: /remember with supersedes (without /decide) ─
@@ -172,12 +172,12 @@ async function main() {
     // ─── Test 8: Decision type in /recall type filter ────────
     console.log("\n8. Teste /recall mit type=decision Filter...");
 
-    const recall4 = await api("/recall", { query: "Test Entscheidung", type: "decision", limit: 10 });
+    const recall4 = await api("/recall", { query: "Test Decision", type: "decision", limit: 10 });
     const foundDecType = recall4.results.some((r: any) => r.id === decision.id);
     assert("Decision via type=decision Filter gefunden", foundDecType);
 
     // ─── Test 9: Backward compatibility ──────────────────────
-    console.log("\n9. Backward-Kompatibilität...");
+    console.log("\n9. Backward compatibility...");
 
     const oldStyle = await api("/remember", {
       type: "note",
@@ -195,15 +195,15 @@ async function main() {
     // ─── Cleanup ──────────────────────────────────────────────
     console.log("\n10. Cleanup...");
     await cleanup(testIds);
-    console.log(`  ${testIds.length} Test-Memories gelöscht.`);
+    console.log(`  ${testIds.length} test memories deleted.`);
   }
 
   // ─── Summary ──────────────────────────────────────────────
-  console.log(`\n═══ Ergebnis: ${passed} passed, ${failed} failed ═══\n`);
+  console.log(`\n═══ Result: ${passed} passed, ${failed} failed ═══\n`);
   process.exit(failed > 0 ? 1 : 0);
 }
 
 main().catch(err => {
-  console.error("Test-Fehler:", err);
+  console.error("Test error:", err);
   process.exit(1);
 });

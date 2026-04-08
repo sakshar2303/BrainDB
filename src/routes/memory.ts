@@ -228,7 +228,7 @@ app.post("/remember", async (c) => {
   }
 
   if (finalImportance >= 4 && (result.action === "created" || result.action === "superseded")) {
-    sendMatrixNotification(`🧠 BrainDB | Neue Memory (importance ${finalImportance})\n━━━━━━━━━━━━━━━━━━━━━━━\n📌 ${title}\nType: ${type} | Tags: ${tags.join(", ") || "none"}`);
+    sendMatrixNotification(`BrainDB | New memory (importance ${finalImportance})\nTitle: ${title}\nType: ${type} | Tags: ${tags.join(", ") || "none"}`);
   }
 
   return c.json({
@@ -409,10 +409,16 @@ app.patch("/memories/:id", async (c) => {
     params.push(imp);
   }
   if (body.tags !== undefined) {
+    if (!Array.isArray(body.tags)) {
+      return c.json({ error: "tags must be an array" }, 400);
+    }
     updates.push("tags = ?");
-    params.push(JSON.stringify(body.tags));
+    params.push(JSON.stringify(body.tags.map(String).slice(0, 20)));
   }
   if (body.type !== undefined) {
+    if (!isValidMemoryType(body.type)) {
+      return c.json({ error: `invalid type: "${body.type}" — valid types: ${VALID_TYPES.join(", ")}` }, 400);
+    }
     updates.push("type = ?");
     params.push(body.type);
   }
@@ -460,17 +466,17 @@ app.post("/learn", async (c) => {
   const urlMatches = text.matchAll(/https?:\/\/[^\s"'<>]+/gi);
   for (const m of urlMatches) {
     const url = m[0].replace(/[.,;)]+$/, "");
-    if (url.includes("localhost") || url.includes("192.168")) {
+    if (url.includes("localhost") || url.includes("192.168")) { // Security: detect local/private network URLs
       extracted.push({ type: "service", title: `URL ${new URL(url).hostname}:${new URL(url).port || 80}`, content: url, tags: ["url"], importance: 2 });
     }
   }
 
-  const decisionPatterns = /(?:entschied|decided|wir machen|entscheidung:|decision:)\s*(.{10,150})/gi;
+  const decisionPatterns = /(?:decided|decision:)\s*(.{10,150})/gi;
   for (const m of text.matchAll(decisionPatterns)) {
-    extracted.push({ type: "lesson", title: `Entscheidung: ${m[1].slice(0, 60)}`, content: m[1], tags: ["decision"], importance: 4 });
+    extracted.push({ type: "lesson", title: `Decision: ${m[1].slice(0, 60)}`, content: m[1], tags: ["decision"], importance: 4 });
   }
 
-  const bugPatterns = /(?:bug|problem|fehler|root cause|issue):\s*(.{10,200})/gi;
+  const bugPatterns = /(?:bug|problem|root cause|issue):\s*(.{10,200})/gi;
   for (const m of text.matchAll(bugPatterns)) {
     extracted.push({ type: "issue", title: m[1].slice(0, 60), content: m[1], tags: ["auto-detected"], importance: 3 });
   }

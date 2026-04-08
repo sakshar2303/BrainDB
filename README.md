@@ -7,7 +7,7 @@
 
 BrainDB is a persistent memory system for AI agents. It provides structured knowledge storage, full-text search, contradiction detection, multi-agent coordination, and a nightly self-learning pipeline -- all backed by a single SQLite database.
 
-Built by [Felix Becker](https://github.com/felixbecker) as an open-source project.
+An open-source project.
 
 ---
 
@@ -213,4 +213,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and guidelines.
 
 ## License
 
-[AGPL-3.0](LICENSE) -- Felix Becker and contributors
+[AGPL-3.0](LICENSE)

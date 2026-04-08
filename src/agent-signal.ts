@@ -420,7 +420,7 @@ function buildCompactPreview(content: string): string[] {
   const subject = compactInlineText(extractSubject(content), 200);
   const rawBody = extractBody(content);
 
-  // Mehrzeilig: Bis zu 1200 Zeichen, Zeilenumbrüche beibehalten
+  // Multi-line: Up to 1200 chars, preserve line breaks
   const bodyLines = rawBody.slice(0, 1200).split("\n").filter(l => l.trim()).slice(0, 15);
   const body = bodyLines.join("\n  ");
 
@@ -1410,9 +1410,9 @@ async function deskLoop(values: Record<string, string>): Promise<void> {
   };
 
   await renderSnapshot();
-  console.log(`\n${BOLD}══════ Neuronen-Chat ══════${RESET}`);
-  console.log(`${DIM}Du:${RESET} ${agentColor(as)}${as}${RESET}  ${DIM}An:${RESET} ${to}  ${DIM}Thread:${RESET} ${sendThread}`);
-  console.log(`${DIM}Tippe eine Nachricht oder /help für Befehle${RESET}\n`);
+  console.log(`\n${BOLD}══════ Neuron Chat ══════${RESET}`);
+  console.log(`${DIM}You:${RESET} ${agentColor(as)}${as}${RESET}  ${DIM}To:${RESET} ${to}  ${DIM}Thread:${RESET} ${sendThread}`);
+  console.log(`${DIM}Type a message or /help for commands${RESET}\n`);
 
   const timer = setInterval(() => {
     void poll().catch((error) => {

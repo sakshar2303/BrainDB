@@ -2,8 +2,8 @@
 /**
  * FRONTAL — Analyst & Strategie (Mistral Cloud API)
  *
- * Frontallappen: Planung, Analyse, Entscheidungen.
- * Laeuft auf Mistral Cloud API — immer verfuegbar, unabhaengig vom GPU-PC.
+ * Frontal lobe: Planning, analysis, decisions.
+ * Runs on Mistral Cloud API — always available, independent of GPU server.
  *
  * Architecture:
  *   Mistral API (frontal + cortex)
@@ -19,13 +19,13 @@ const MISTRAL_API_KEY = process.env.MISTRAL_API_KEY;
 const MISTRAL_MODEL = process.env.MISTRAL_MODEL ?? "mistral-small-latest";
 const MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions";
 
-// Fallback: Ollama wenn Mistral API Key nicht gesetzt
+// Fallback: Ollama when Mistral API Key is not set
 const OLLAMA_URL = process.env.OLLAMA_URL ?? "http://localhost:11434";
 const OLLAMA_MODEL = process.env.OLLAMA_FALLBACK_MODEL ?? process.env.OLLAMA_MODEL ?? "qwen2.5:14b";
 const USE_MISTRAL = !!MISTRAL_API_KEY;
 
 if (!USE_MISTRAL) {
-  console.warn("[frontal] MISTRAL_API_KEY nicht gesetzt — Fallback auf Ollama!");
+  console.warn("[frontal] MISTRAL_API_KEY not set — falling back to Ollama!");
 }
 
 const SYSTEM_PROMPT = `You are FRONTAL, the analyst neuron in the BrainDB multi-agent system.
@@ -83,7 +83,7 @@ async function callMistral(prompt: string): Promise<string> {
   }
 
   const data = (await res.json()) as any;
-  const reply = data.choices?.[0]?.message?.content ?? "(keine Antwort)";
+  const reply = data.choices?.[0]?.message?.content ?? "(no response)";
   const usage = data.usage;
 
   if (usage) {
@@ -110,7 +110,7 @@ async function callOllama(prompt: string): Promise<string> {
 
   if (!res.ok) throw new Error(`Ollama ${res.status}: ${await res.text()}`);
   const data = await res.json() as any;
-  const reply = data.message?.content ?? "(keine Antwort)";
+  const reply = data.message?.content ?? "(no response)";
 
   if (data.eval_count) {
     console.log(`[frontal-ollama] ${data.prompt_eval_count ?? 0}+${data.eval_count}=${(data.prompt_eval_count ?? 0) + data.eval_count} tokens (${OLLAMA_MODEL})`);

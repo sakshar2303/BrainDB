@@ -1,13 +1,13 @@
 /**
- * GPU-PC Wake-on-LAN + Health Check + Fallback
+ * GPU server Wake-on-LAN + Health Check + Fallback
  *
- * Stellt sicher, dass das lokale 14B-Modell (Ollama auf GPU-PC) verfuegbar ist.
- * Falls nicht: WoL Magic Packet senden, warten, oder auf Mistral API fallen.
+ * Ensures the local 14B model (Ollama on GPU server) is available.
+ * If not: send WoL magic packet, wait, or fall back to Mistral API.
  *
- * Verwendung:
- *   - Pre-Flight 10 Minuten vor naechtlichen Cron-Jobs (01:50)
- *   - Vor jedem Inception/autoDream-Run
- *   - Manuell via API: POST /gpu/wakeup
+ * Usage:
+ *   - Pre-flight 10 minutes before nightly cron jobs (01:50)
+ *   - Before each Inception/autoDream run
+ *   - Manually via API: POST /gpu/wakeup
  *
  * Sends WoL magic packets to wake a GPU machine running Ollama.
  */
@@ -42,7 +42,7 @@ const DEFAULT_MAX_WAIT_S = 120;
 const MISTRAL_API_URL = "https://api.mistral.ai/v1/chat/completions";
 const MISTRAL_MODEL = "mistral-small-latest";
 
-// ─── Wake-on-LAN: Magic Packet senden ─────────────────────────
+// ─── Wake-on-LAN: Send Magic Packet ──────────────────────────
 
 export function sendWoL(macAddress: string, broadcast?: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -62,7 +62,7 @@ export function sendWoL(macAddress: string, broadcast?: string): Promise<void> {
 
     // 6 bytes 0xFF
     for (let i = 0; i < 6; i++) magic[i] = 0xff;
-    // 16 Wiederholungen der MAC-Adresse
+    // 16 repetitions of the MAC address
     for (let i = 0; i < 16; i++) macBuffer.copy(magic, 6 + i * 6);
 
     const socket = createSocket("udp4");
@@ -82,7 +82,7 @@ export function sendWoL(macAddress: string, broadcast?: string): Promise<void> {
   });
 }
 
-// ─── Health Check: Ist Ollama erreichbar? ──────────────────────
+// ─── Health Check: Is Ollama reachable? ─────────────────────────
 
 export async function checkOllamaHealth(
   url: string,
@@ -100,7 +100,7 @@ export async function checkOllamaHealth(
     if (!response.ok) return false;
 
     const data = (await response.json()) as any;
-    // Ollama antwortet mit { models: [...] } wenn es laeuft
+    // Ollama responds with { models: [...] } when running
     return Array.isArray(data.models);
   } catch {
     return false;
@@ -109,7 +109,7 @@ export async function checkOllamaHealth(
   }
 }
 
-// ─── Pruefe ob ein bestimmtes Modell geladen ist ───────────────
+// ─── Check if a specific model is loaded ────────────────────────
 
 export async function checkModelAvailable(
   url: string,
@@ -129,7 +129,7 @@ export async function checkModelAvailable(
 
     const data = (await response.json()) as any;
     const models: string[] = (data.models || []).map((m: any) => m.name || "");
-    // Pruefe ob Modell verfuegbar (exakt oder als Prefix, z.B. "qwen2.5:14b" matched "qwen2.5:14b-instruct...")
+    // Check if model is available (exact or as prefix, e.g. "qwen2.5:14b" matches "qwen2.5:14b-instruct...")
     return models.some(
       (m) => m === model || m.startsWith(model.split(":")[0])
     );
@@ -140,7 +140,7 @@ export async function checkModelAvailable(
   }
 }
 
-// ─── Hauptfunktion: GPU-PC aufwecken oder Fallback ─────────────
+// ─── Main function: Wake GPU server or fallback ─────────────────
 
 export async function ensureLLMAvailable(options: {
   ollamaUrl: string;
@@ -158,7 +158,7 @@ export async function ensureLLMAvailable(options: {
     maxWaitSeconds = DEFAULT_MAX_WAIT_S,
   } = options;
 
-  // Bestimme ob wir lokal bevorzugen (nachts immer, tagsueber optional)
+  // Determine if local is preferred (always at night, optional during daytime)
   const hour = new Date().getHours();
   const preferLocal = options.preferLocal ?? (hour >= 1 && hour <= 5);
 
@@ -175,53 +175,53 @@ export async function ensureLLMAvailable(options: {
     model: ollamaModel,
   };
 
-  // ── Step 1: Pruefe ob Ollama bereits erreichbar ist ────────
+  // ── Step 1: Check if Ollama is already reachable ────────────
 
-  console.log(`[gpu-wakeup] Pruefe Ollama auf ${ollamaUrl}...`);
+  console.log(`[gpu-wakeup] Checking Ollama at ${ollamaUrl}...`);
   const alreadyUp = await checkOllamaHealth(ollamaUrl);
 
   if (alreadyUp) {
-    console.log(`[gpu-wakeup] Ollama erreichbar — GPU-PC ist an`);
+    console.log(`[gpu-wakeup] Ollama reachable — GPU server is up`);
     return {
       endpoint: ollamaEndpoint,
       wakeupSent: false,
       waitedSeconds: 0,
       fallback: false,
-      reason: "Ollama bereits erreichbar",
+      reason: "Ollama already reachable",
     };
   }
 
-  // ── Step 2: Wenn wir lokal nicht bevorzugen → direkt Mistral ──
+  // ── Step 2: If not preferring local → use Mistral directly ──
 
   if (!preferLocal) {
-    console.log(`[gpu-wakeup] Tagesmodus — Mistral API als Fallback (kein WoL)`);
+    console.log(`[gpu-wakeup] Daytime mode — Mistral API as fallback (no WoL)`);
     return {
       endpoint: mistralEndpoint,
       wakeupSent: false,
       waitedSeconds: 0,
       fallback: true,
-      reason: "Tagesmodus — Mistral bevorzugt (GPU-PC offline)",
+      reason: "Daytime mode — Mistral preferred (GPU server offline)",
     };
   }
 
-  // ── Step 3: WoL Magic Packet senden ────────────────────────
+  // ── Step 3: Send WoL Magic Packet ─────────────────────────
 
-  console.log(`[gpu-wakeup] Ollama nicht erreichbar — sende WoL an ${gpuMacAddress}...`);
+  console.log(`[gpu-wakeup] Ollama not reachable — sending WoL to ${gpuMacAddress}...`);
   try {
     await sendWoL(gpuMacAddress);
-    console.log(`[gpu-wakeup] WoL Magic Packet gesendet`);
+    console.log(`[gpu-wakeup] WoL Magic Packet sent`);
   } catch (err: any) {
-    console.error(`[gpu-wakeup] WoL-Fehler: ${err.message} — Fallback auf Mistral`);
+    console.error(`[gpu-wakeup] WoL error: ${err.message} — falling back to Mistral`);
     return {
       endpoint: mistralEndpoint,
       wakeupSent: false,
       waitedSeconds: 0,
       fallback: true,
-      reason: `WoL-Fehler: ${err.message}`,
+      reason: `WoL error: ${err.message}`,
     };
   }
 
-  // ── Step 4: Warten bis GPU-PC aufwacht ──────────────────────
+  // ── Step 4: Wait for GPU server to wake up ─────────────────
 
   const startWait = Date.now();
   const maxWaitMs = maxWaitSeconds * 1000;
@@ -230,16 +230,16 @@ export async function ensureLLMAvailable(options: {
   while (Date.now() - startWait < maxWaitMs) {
     attempts++;
     const waited = Math.round((Date.now() - startWait) / 1000);
-    console.log(`[gpu-wakeup] Warte auf GPU-PC... Versuch ${attempts} (${waited}s/${maxWaitSeconds}s)`);
+    console.log(`[gpu-wakeup] Waiting for GPU server... attempt ${attempts} (${waited}s/${maxWaitSeconds}s)`);
 
     await sleep(POLL_INTERVAL_MS);
 
     const isUp = await checkOllamaHealth(ollamaUrl);
     if (isUp) {
       const totalWait = Math.round((Date.now() - startWait) / 1000);
-      console.log(`[gpu-wakeup] GPU-PC aufgewacht nach ${totalWait}s!`);
+      console.log(`[gpu-wakeup] GPU server woke up after ${totalWait}s!`);
 
-      // Kurz warten damit Ollama vollstaendig geladen ist
+      // Brief wait for Ollama to fully load
       await sleep(3_000);
 
       return {
@@ -247,28 +247,28 @@ export async function ensureLLMAvailable(options: {
         wakeupSent: true,
         waitedSeconds: totalWait,
         fallback: false,
-        reason: `GPU-PC nach ${totalWait}s per WoL aufgewacht`,
+        reason: `GPU server woke up after ${totalWait}s via WoL`,
       };
     }
 
-    // Nach der Haelfte der Wartezeit: nochmal WoL senden (fuer den Fall dass das erste Packet verloren ging)
+    // At half wait time: retry WoL in case the first packet was lost
     if (attempts === Math.floor(maxWaitSeconds / POLL_INTERVAL_MS * 1000 / 2)) {
       console.log(`[gpu-wakeup] Retry WoL...`);
       try {
         await sendWoL(gpuMacAddress);
       } catch {
-        // Ignorieren — wir versuchen es einfach weiter
+        // Ignore — just keep trying
       }
     }
   }
 
-  // ── Step 5: Timeout → Fallback auf Mistral ──────────────────
+  // ── Step 5: Timeout → Fallback to Mistral ──────────────────
 
   const totalWait = Math.round((Date.now() - startWait) / 1000);
-  console.log(`[gpu-wakeup] Timeout nach ${totalWait}s — Fallback auf Mistral API`);
+  console.log(`[gpu-wakeup] Timeout after ${totalWait}s — falling back to Mistral API`);
 
   if (!mistralApiKey) {
-    console.error(`[gpu-wakeup] WARNUNG: Kein MISTRAL_API_KEY gesetzt — Fallback funktioniert nicht!`);
+    console.error(`[gpu-wakeup] WARNING: No MISTRAL_API_KEY set — fallback will not work!`);
   }
 
   return {
@@ -276,11 +276,11 @@ export async function ensureLLMAvailable(options: {
     wakeupSent: true,
     waitedSeconds: totalWait,
     fallback: true,
-    reason: `GPU-PC nicht aufgewacht nach ${totalWait}s — Mistral Fallback`,
+    reason: `GPU server did not wake up after ${totalWait}s — Mistral fallback`,
   };
 }
 
-// ─── Helper: Ollama-Call mit Fallback auf Mistral ──────────────
+// ─── Helper: Ollama call with Mistral fallback ─────────────────
 
 export async function callLLM(
   prompt: string,
@@ -315,7 +315,7 @@ export async function callLLM(
     } else {
       // Mistral
       if (!endpoint.apiKey) {
-        throw new Error("MISTRAL_API_KEY nicht gesetzt");
+        throw new Error("MISTRAL_API_KEY not set");
       }
 
       const response = await fetch(endpoint.url, {

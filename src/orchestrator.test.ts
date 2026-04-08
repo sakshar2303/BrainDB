@@ -1,5 +1,5 @@
 /**
- * Tests für BrainDB Orchestrator — Timing, Timestamp-Normalisierung, Config
+ * Tests for BrainDB Orchestrator — Timing, Timestamp Normalization, Config
  *
  * Run: npx tsx --test src/orchestrator.test.ts
  */
@@ -132,11 +132,11 @@ describe("response filtering", () => {
     const expectedFrom = ["mistral", "ollama"];
 
     const signals = [
-      { id: "1", from: "orchestrator", kind: "question", timestamp: "2026-03-28 12:00:00", body: "Frage" },
-      { id: "2", from: "mistral", kind: "response", timestamp: "2026-03-28 12:00:05", body: "Antwort 1" },
-      { id: "3", from: "ollama", kind: "response", timestamp: "2026-03-28 12:00:08", body: "Antwort 2" },
-      { id: "4", from: "claude", kind: "response", timestamp: "2026-03-28 12:00:10", body: "Nicht erwartet" },
-      { id: "5", from: "mistral", kind: "response", timestamp: "2026-03-28 11:59:59", body: "Zu alt" },
+      { id: "1", from: "orchestrator", kind: "question", timestamp: "2026-03-28 12:00:00", body: "Question" },
+      { id: "2", from: "mistral", kind: "response", timestamp: "2026-03-28 12:00:05", body: "Answer 1" },
+      { id: "3", from: "ollama", kind: "response", timestamp: "2026-03-28 12:00:08", body: "Answer 2" },
+      { id: "4", from: "claude", kind: "response", timestamp: "2026-03-28 12:00:10", body: "Not expected" },
+      { id: "5", from: "mistral", kind: "response", timestamp: "2026-03-28 11:59:59", body: "Too old" },
     ];
 
     const filtered = signals.filter(s =>

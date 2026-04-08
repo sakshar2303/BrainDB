@@ -66,7 +66,7 @@ function extractTags(filename: string, content: string): string[] {
   tags.push(...parts.slice(0, 3));
 
   // From common keywords in content
-  const keywords = ["brain", "docker", "unraid", "claude", "mistral", "grafana", "security",
+  const keywords = ["brain", "docker", "claude", "mistral", "grafana", "security",
     "osint", "irm", "gpu", "ollama", "pihole", "npm"];
   for (const kw of keywords) {
     if (content.toLowerCase().includes(kw) && !tags.includes(kw)) {

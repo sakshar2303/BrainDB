@@ -178,7 +178,7 @@ export async function runDream(): Promise<DreamStats> {
     ).run(stats.duplicates_merged, stats.stale_archived, stats.importance_adjusted, stats.needs_review, runId);
 
     console.log(`[dream] Complete: merged=${stats.duplicates_merged}, stale=${stats.stale_archived}, adjusted=${stats.importance_adjusted}, review=${stats.needs_review}`);
-    sendMatrixNotification(`💤 BrainDB | autoDream abgeschlossen\n━━━━━━━━━━━━━━━━━━━━━━━\n🔄 Merged: ${stats.duplicates_merged}\n🗑️ Archiviert: ${stats.stale_archived}\n📊 Importance angepasst: ${stats.importance_adjusted}\n🔍 Review nötig: ${stats.needs_review}`);
+    sendMatrixNotification(`BrainDB | autoDream complete\nMerged: ${stats.duplicates_merged}\nArchived: ${stats.stale_archived}\nImportance adjusted: ${stats.importance_adjusted}\nNeeds review: ${stats.needs_review}`);
   } catch (err: any) {
     db.prepare("UPDATE dream_runs SET status = 'error', completed_at = datetime('now'), error_message = ? WHERE id = ?")
       .run(err.message, runId);

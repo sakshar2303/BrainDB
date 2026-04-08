@@ -180,7 +180,7 @@ app.post("/restore", async (c) => {
       action: "restored",
       from: backupPath,
       pre_restore_backup: preRestorePath,
-      note: "Server muss neugestartet werden damit die neue DB geladen wird.",
+      note: "Server must be restarted for the new DB to be loaded.",
     });
   } catch (err: any) {
     return c.json({ error: `Restore failed: ${err.message}` }, 500);
@@ -221,7 +221,7 @@ app.post("/gpu/wakeup", async (c) => {
 app.get("/gpu/status", async (c) => {
   const healthy = await checkOllamaHealth(OLLAMA_URL);
   return c.json({
-    gpu_pc: OLLAMA_URL.replace(/:\d+$/, "").replace("http://", ""),
+    gpu_host: OLLAMA_URL.replace(/:\d+$/, "").replace("http://", ""),
     ollama_url: OLLAMA_URL,
     mac_address: GPU_MAC_ADDRESS,
     online: healthy,
@@ -232,7 +232,7 @@ app.get("/gpu/status", async (c) => {
 app.post("/gpu/wol", async (c) => {
   try {
     await sendWoL(GPU_MAC_ADDRESS);
-    return c.json({ sent: true, mac: GPU_MAC_ADDRESS, message: "WoL Magic Packet gesendet" });
+    return c.json({ sent: true, mac: GPU_MAC_ADDRESS, message: "WoL Magic Packet sent" });
   } catch (err: any) {
     return c.json({ error: err.message }, 500);
   }
@@ -340,8 +340,8 @@ app.get("/capabilities", (c) => {
         "GET /dream/status": "Last dream run status and statistics",
       },
       gpu: {
-        "POST /gpu/wakeup": "Wake GPU-PC via WoL, wait for Ollama, return LLM endpoint (or Mistral fallback)",
-        "GET /gpu/status": "Quick health check — is GPU-PC / Ollama online?",
+        "POST /gpu/wakeup": "Wake GPU server via WoL, wait for Ollama, return LLM endpoint (or Mistral fallback)",
+        "GET /gpu/status": "Quick health check — is GPU server / Ollama online?",
         "POST /gpu/wol": "Send WoL magic packet only (no waiting)",
       },
       coordinator: {

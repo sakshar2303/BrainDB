@@ -159,14 +159,14 @@ async function checkAndRecover(db: BetterSqlite3.Database): Promise<void> {
       emitSignal(db, recipe.agentId, true,
         `Container '${recipe.containerName}' restarted after ${downMinutes}min inactivity. Output: ${result.output}`);
       logIssue(db, recipe.agentId,
-        `Auto-Recovery erfolgreich: Container '${recipe.containerName}' neu gestartet nach ${downMinutes}min Inaktivitaet.`,
+        `Auto-recovery successful: Container '${recipe.containerName}' restarted after ${downMinutes}min inactivity.`,
         ["agent-recovery", "auto-recovered", recipe.agentId]);
     } else {
       console.error(`[agent-recovery] ${recipe.agentId}: restart failed — ${result.output}`);
       emitSignal(db, recipe.agentId, false,
         `Container '${recipe.containerName}' restart failed after ${downMinutes}min inactivity. Error: ${result.output}`);
       logIssue(db, recipe.agentId,
-        `Auto-Recovery fehlgeschlagen: Container '${recipe.containerName}' konnte nicht neu gestartet werden. Fehler: ${result.output}`,
+        `Auto-recovery failed: Container '${recipe.containerName}' could not be restarted. Error: ${result.output}`,
         ["agent-recovery", "recovery-failed", recipe.agentId]);
     }
   }

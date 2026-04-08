@@ -2,7 +2,7 @@
 /**
  * BrainDB Performance Benchmarks
  *
- * Misst Latenz und Throughput für alle kritischen Operationen.
+ * Measures latency and throughput for all critical operations.
  * Run: npx tsx src/benchmark.ts [--url http://host:port] [--count 1000]
  */
 
@@ -154,7 +154,7 @@ async function main() {
       results.push(hybridResult);
       process.stdout.write(".");
     } catch {
-      console.log("\n  [skip] hybrid-search (Ollama nicht erreichbar)");
+      console.log("\n  [skip] hybrid-search (Ollama not reachable)");
     }
   } else {
     console.log("\n  [skip] hybrid-search (--skip-hybrid)");

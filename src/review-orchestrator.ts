@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { config as loadEnv } from "dotenv";
-loadEnv(); // Lädt .env aus dem aktuellen Verzeichnis
+loadEnv(); // Load .env from current directory
 
 /**
  * BrainDB Review Orchestrator v2.0
@@ -9,9 +9,9 @@ loadEnv(); // Lädt .env aus dem aktuellen Verzeichnis
  *   1. Takes code (file, diff, or stdin)
  *   2. Sends to 4 agents in parallel (Codestral, Mistral-Architect, Security, Codex/GPT-4o)
  *   3. Parses structured JSON findings
- *   4. Diskussionsrunde: Agents kommentieren gegenseitig
- *   5. Konsens + Arbeitspakete
- *   6. High/Critical → Task-Queue für Codex Builder
+ *   4. Discussion round: Agents cross-comment each other's findings
+ *   5. Consensus + work packages
+ *   6. High/Critical → Task queue for Codex Builder
  *   7. Live-Signale im review-live Thread
  *
  * Usage:
@@ -27,8 +27,8 @@ const OLLAMA_URL = process.env.OLLAMA_URL || "http://localhost:11434";
 const OPENAI_API_URL = "https://api.openai.com/v1/chat/completions";
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY ?? "";
 
-if (!MISTRAL_API_KEY) { console.error("MISTRAL_API_KEY nicht gesetzt!"); process.exit(1); }
-if (!OPENAI_API_KEY) { console.error("OPENAI_API_KEY nicht gesetzt!"); process.exit(1); }
+if (!MISTRAL_API_KEY) { console.error("MISTRAL_API_KEY not set!"); process.exit(1); }
+if (!OPENAI_API_KEY) { console.error("OPENAI_API_KEY not set!"); process.exit(1); }
 
 const REVIEW_THREAD = "review-live";
 
@@ -58,7 +58,7 @@ async function postSignal(from: string, to: string, subject: string, body: strin
         importance: 3,
       }),
     });
-  } catch { /* Signal ist optional — Review läuft trotzdem */ }
+  } catch { /* Signal is optional — review continues regardless */ }
 }
 
 // ─── Types ──────────────────────────────────────────────────
@@ -98,41 +98,41 @@ const AGENTS: AgentRole[] = [
     name: "codestral",
     model: "codestral-latest",
     provider: "mistral",
-    systemPrompt: `Du bist ein Code-Reviewer. Pruefe auf Bugs, Performance-Probleme, und Code-Qualitaet.
-Antworte NUR mit JSON: { "findings": [...] }. Kein anderer Text.
-Jedes Finding hat: severity (critical/high/medium/low/info), category (bug/performance/architecture/style),
-file_path (wenn bekannt), line_number (wenn bekannt), title (kurz), description (1-2 Saetze), fix_suggestion (optional).
-Maximal 10 Findings. Nur echte Probleme, keine Style-Nits.`,
+    systemPrompt: `You are a code reviewer. Check for bugs, performance issues, and code quality.
+Respond ONLY with JSON: { "findings": [...] }. No other text.
+Each finding has: severity (critical/high/medium/low/info), category (bug/performance/architecture/style),
+file_path (if known), line_number (if known), title (short), description (1-2 sentences), fix_suggestion (optional).
+Maximum 10 findings. Only real issues, no style nits.`,
   },
   {
     name: "mistral-architect",
     model: "mistral-medium-latest",
     provider: "mistral",
-    systemPrompt: `Du bist ein Software-Architekt. Pruefe Architektur, Design-Patterns, und Skalierbarkeit.
-Antworte NUR mit JSON: { "findings": [...] }. Kein anderer Text.
-Jedes Finding hat: severity (critical/high/medium/low/info), category (architecture/performance/bug),
-file_path (wenn bekannt), line_number (wenn bekannt), title (kurz), description (1-2 Saetze), fix_suggestion (optional).
-Maximal 7 Findings. Fokus auf strukturelle Probleme, nicht Syntax.`,
+    systemPrompt: `You are a software architect. Check architecture, design patterns, and scalability.
+Respond ONLY with JSON: { "findings": [...] }. No other text.
+Each finding has: severity (critical/high/medium/low/info), category (architecture/performance/bug),
+file_path (if known), line_number (if known), title (short), description (1-2 sentences), fix_suggestion (optional).
+Maximum 7 findings. Focus on structural issues, not syntax.`,
   },
   {
     name: "security",
     model: "mistral-small-latest",
     provider: "mistral",
-    systemPrompt: `Du bist ein Penetration-Tester und OWASP-Experte. Pruefe auf Security-Schwachstellen.
-Antworte NUR mit JSON: { "findings": [...] }. Kein anderer Text.
-Jedes Finding hat: severity (critical/high/medium/low/info), category (security),
-file_path (wenn bekannt), line_number (wenn bekannt), title (kurz), description (1-2 Saetze), fix_suggestion (optional).
-Maximal 10 Findings. Nur echte Security-Issues, keine theoretischen Risiken fuer lokale Apps.`,
+    systemPrompt: `You are a penetration tester and OWASP expert. Check for security vulnerabilities.
+Respond ONLY with JSON: { "findings": [...] }. No other text.
+Each finding has: severity (critical/high/medium/low/info), category (security),
+file_path (if known), line_number (if known), title (short), description (1-2 sentences), fix_suggestion (optional).
+Maximum 10 findings. Only real security issues, no theoretical risks for local apps.`,
   },
   {
     name: "codex",
     model: "gpt-4o",
     provider: "openai",
-    systemPrompt: `Du bist ein pragmatischer Full-Stack-Entwickler und Code-Reviewer. Du findest echte Bugs und schlägst konkrete Fixes vor.
-Antworte NUR mit JSON: { "findings": [...] }. Kein anderer Text.
-Jedes Finding hat: severity (critical/high/medium/low/info), category (bug/performance/architecture/style/security),
-file_path (wenn bekannt), line_number (wenn bekannt), title (kurz), description (1-2 Saetze), fix_suggestion (Code-Snippet oder konkreter Fix).
-Maximal 10 Findings. Fokus auf umsetzbare Verbesserungen mit konkretem Fix-Code.`,
+    systemPrompt: `You are a pragmatic full-stack developer and code reviewer. You find real bugs and suggest concrete fixes.
+Respond ONLY with JSON: { "findings": [...] }. No other text.
+Each finding has: severity (critical/high/medium/low/info), category (bug/performance/architecture/style/security),
+file_path (if known), line_number (if known), title (short), description (1-2 sentences), fix_suggestion (code snippet or concrete fix).
+Maximum 10 findings. Focus on actionable improvements with concrete fix code.`,
   },
 ];
 
@@ -246,7 +246,7 @@ function parseFindings(raw: string, agentName: string): Finding[] {
   }
 
   if (!findings || findings.length === 0) {
-    console.error(`  [${agentName}] Kein JSON-Array gefunden`);
+    console.error(`  [${agentName}] No JSON array found`);
     return [];
   }
 
@@ -267,9 +267,9 @@ function parseFindings(raw: string, agentName: string): Finding[] {
 
 async function runReview(code: string, project: string, files: string[], description: string, flags: Record<string, string> = {}): Promise<void> {
   console.log(`\n  BrainDB Review Orchestrator v2.0`);
-  console.log(`  Projekt:  ${project}`);
-  console.log(`  Dateien:  ${files.length > 0 ? files.join(", ") : "(stdin)"}`);
-  console.log(`  Code:     ${code.length} Zeichen`);
+  console.log(`  Project:  ${project}`);
+  console.log(`  Files:    ${files.length > 0 ? files.join(", ") : "(stdin)"}`);
+  console.log(`  Code:     ${code.length} chars`);
   console.log(`  Agents:   ${AGENTS.map(a => a.name).join(", ")}\n`);
 
   // 1. Create review session in BrainDB
@@ -283,37 +283,37 @@ async function runReview(code: string, project: string, files: string[], descrip
   const sessionId = session.session?.id;
   console.log(`  Session:  ${sessionId}\n`);
 
-  // Signal: Review gestartet
+  // Signal: Review started
   await postSignal("orchestrator", "all",
-    `Review gestartet: ${project}`,
-    `Session: ${sessionId}\nDateien: ${files.join(", ") || "(stdin)"}\nCode: ${code.length} Zeichen\nAgents: ${AGENTS.map(a => a.name).join(", ")}`);
+    `Review started: ${project}`,
+    `Session: ${sessionId}\nFiles: ${files.join(", ") || "(stdin)"}\nCode: ${code.length} chars\nAgents: ${AGENTS.map(a => a.name).join(", ")}`);
 
-  // 2. Build context-aware prompt (mit BrainDB-Kontext wenn verfügbar)
-  let projectContext = "Homelab-Projekt auf Unraid. Hono + SQLite + TypeScript. Lokale Multi-Agent App.";
+  // 2. Build context-aware prompt (with BrainDB context if available)
+  let projectContext = "Local-first AI memory system. Hono + SQLite + TypeScript.";
   try {
     const ctx = await braindbApi(`/api/context/${encodeURIComponent(project)}`);
     if (ctx.contexts?.length > 0) {
       projectContext = ctx.contexts.map((c: any) => c.content).join("\n\n");
-      console.log(`  Kontext:  ${ctx.contexts.length} Prompts aus BrainDB geladen\n`);
+      console.log(`  Context:  ${ctx.contexts.length} prompts loaded from BrainDB\n`);
     }
-  } catch { /* Fallback auf Default-Kontext */ }
+  } catch { /* Fallback to default context */ }
 
   const contextPrompt = `
 PROJEKT: ${project}
-DATEIEN: ${files.join(", ") || "unbekannt"}
-KONTEXT: ${projectContext}
-Ignoriere: Generische Style-Warnungen, fehlende JSDoc, Type-Annotation-Vorschlaege.
-Fokussiere: Echte Bugs, Security-Probleme, Performance-Bottlenecks, Architektur-Schwaechen.
+FILES: ${files.join(", ") || "unknown"}
+CONTEXT: ${projectContext}
+Ignore: Generic style warnings, missing JSDoc, type annotation suggestions.
+Focus: Real bugs, security issues, performance bottlenecks, architecture weaknesses.
 
 CODE:
 \`\`\`
 ${code.slice(0, 15000)}
 \`\`\`
 
-Antworte NUR mit JSON: { "findings": [...] }. Kein anderer Text.`;
+Respond ONLY with JSON: { "findings": [...] }. No other text.`;
 
   // 3. Send to all agents in parallel
-  console.log(`  Sende an ${AGENTS.length} Agents parallel...\n`);
+  console.log(`  Sending to ${AGENTS.length} agents in parallel...\n`);
   const startTime = Date.now();
 
   const results = await Promise.allSettled(
@@ -329,19 +329,19 @@ Antworte NUR mit JSON: { "findings": [...] }. Kein anderer Text.`;
         // Signal: Agent hat geantwortet
         const topFindings = findings.slice(0, 3).map(f => `• [${f.severity}] ${f.title}`).join("\n");
         await postSignal(agent.name, "orchestrator",
-          `${findings.length} Findings (${(ms / 1000).toFixed(1)}s)`,
+          `${findings.length} findings (${(ms / 1000).toFixed(1)}s)`,
           findings.length > 0
-            ? `Top Findings:\n${topFindings}${findings.length > 3 ? `\n... +${findings.length - 3} weitere` : ""}`
-            : "Keine Probleme gefunden.");
+            ? `Top Findings:\n${topFindings}${findings.length > 3 ? `\n... +${findings.length - 3} more` : ""}`
+            : "No issues found.");
 
         return { agent: agent.name, findings, ms };
       } catch (e) {
         const ms = Date.now() - start;
-        console.log(`  ✗ ${agent.name}: FEHLER (${(ms / 1000).toFixed(1)}s) — ${e instanceof Error ? e.message : e}`);
+        console.log(`  ✗ ${agent.name}: ERROR (${(ms / 1000).toFixed(1)}s) — ${e instanceof Error ? e.message : e}`);
 
-        // Signal: Agent-Fehler
+        // Signal: Agent error
         await postSignal(agent.name, "orchestrator",
-          `FEHLER (${(ms / 1000).toFixed(1)}s)`,
+          `ERROR (${(ms / 1000).toFixed(1)}s)`,
           `${e instanceof Error ? e.message : String(e)}`, "error");
 
         return { agent: agent.name, findings: [], ms };
@@ -363,7 +363,7 @@ Antworte NUR mit JSON: { "findings": [...] }. Kein anderer Text.`;
 
   console.log(`\n  Total: ${allFindings.length} Findings in ${(totalMs / 1000).toFixed(1)}s\n`);
 
-  // Signal: Zusammenfassung
+  // Signal: Summary
   const bySev: Record<string, number> = {};
   const byAg: Record<string, number> = {};
   for (const f of allFindings) {
@@ -371,22 +371,22 @@ Antworte NUR mit JSON: { "findings": [...] }. Kein anderer Text.`;
     byAg[f.agent] = (byAg[f.agent] || 0) + 1;
   }
   await postSignal("orchestrator", "all",
-    `Analyse fertig: ${allFindings.length} Findings`,
+    `Analysis complete: ${allFindings.length} findings`,
     [
       `Session: ${sessionId}`,
       `Severity: ${Object.entries(bySev).map(([k, v]) => `${k}: ${v}`).join(", ")}`,
       `Agents: ${Object.entries(byAg).map(([k, v]) => `${k}: ${v}`).join(", ")}`,
-      `Zeit: ${(totalMs / 1000).toFixed(1)}s`,
+      `Time: ${(totalMs / 1000).toFixed(1)}s`,
     ].join("\n"));
 
-  // 5. DISKUSSIONSRUNDE — Agents kommentieren gegenseitig
+  // 5. DISCUSSION ROUND — Agents cross-comment each other
   if (allFindings.length > 0) {
-    console.log(`  ─── Diskussionsrunde ───\n`);
+    console.log(`  ─── Discussion Round ───\n`);
     await postSignal("orchestrator", "all",
-      "Diskussionsrunde startet",
-      "Jeder Agent bewertet jetzt die Findings der anderen. Widersprecht, bestätigt, oder ergänzt.");
+      "Discussion round starting",
+      "Each agent now evaluates the other agents' findings. Contradict, confirm, or add.");
 
-    // Findings pro Agent aufbereiten
+    // Prepare findings per agent
     const findingsByAgent = new Map<string, Array<Finding & { agent: string }>>();
     for (const f of allFindings) {
       if (!findingsByAgent.has(f.agent)) findingsByAgent.set(f.agent, []);
@@ -404,67 +404,67 @@ Antworte NUR mit JSON: { "findings": [...] }. Kein anderer Text.`;
         const others = otherFindings(agent.name);
         if (!others) return { agent: agent.name, response: "" };
 
-        const discussPrompt = `Du bist ${agent.name}. Andere Agents haben folgende Findings zu diesem Code gefunden:
+        const discussPrompt = `You are ${agent.name}. Other agents have found the following findings for this code:
 
 ${others}
 
-Deine eigenen Findings hast du bereits abgegeben.
+You have already submitted your own findings.
 
-Bewerte die Findings der anderen Agents:
-1. Welche sind korrekt und wichtig? (bestätigen)
-2. Welche sind False Positives oder übertrieben? (widersprechen + Begründung)
-3. Was wurde von allen übersehen? (ergänzen)
+Evaluate the other agents' findings:
+1. Which are correct and important? (confirm)
+2. Which are false positives or exaggerated? (contradict + reasoning)
+3. What was missed by everyone? (add)
 
 Respond in free text, max 300 words. Address the other agents directly (@codestral, @mistral-architect, @security).`;
 
         try {
           const raw = await callAgent(agent.provider, agent.model,
-            `Du bist ${agent.name}, ein Experte in einem Multi-Agent Code-Review. Du diskutierst mit anderen Agents über ihre Findings. Sei direkt, konstruktiv, und widersprich wenn nötig.`,
+            `You are ${agent.name}, an expert in a multi-agent code review. You discuss other agents' findings. Be direct, constructive, and contradict when necessary.`,
             discussPrompt);
 
-          // Signal: Diskussionsbeitrag
+          // Signal: Discussion contribution
           await postSignal(agent.name, "all",
-            `Diskussion: Bewertung der anderen Findings`,
+            `Discussion: Evaluation of other findings`,
             raw.slice(0, 1500), "discussion");
 
-          console.log(`  💬 ${agent.name}: Diskussionsbeitrag gepostet`);
+          console.log(`  💬 ${agent.name}: Discussion contribution posted`);
           return { agent: agent.name, response: raw };
         } catch (e) {
-          console.log(`  ✗ ${agent.name}: Diskussion fehlgeschlagen`);
+          console.log(`  ✗ ${agent.name}: Discussion failed`);
           return { agent: agent.name, response: "" };
         }
       })
     );
 
-    // Konsens-Signal
+    // Consensus signal
     const contributions = discussionResults
       .filter(r => r.status === "fulfilled" && r.value.response)
       .map(r => r.status === "fulfilled" ? `**${r.value.agent}:** ${r.value.response.slice(0, 300)}` : "")
       .join("\n\n");
 
     if (contributions) {
-      // Moderator fasst zusammen
+      // Moderator summarizes
       try {
         const consensusRaw = await callMistral("mistral-medium-latest",
-          "Du bist der Moderator einer Code-Review-Diskussion. Fasse die Kernpunkte zusammen: Wo sind sich alle einig? Wo gibt es Widerspruch? Was ist der Konsens? Antworte auf Deutsch, max 200 Wörter.",
-          `Diskussionsbeiträge:\n\n${contributions}`);
+          "You are the moderator of a code review discussion. Summarize the key points: Where do all agree? Where is there disagreement? What is the consensus? Max 200 words.",
+          `Discussion contributions:\n\n${contributions}`);
 
         await postSignal("orchestrator", "all",
-          "Konsens der Diskussion",
+          "Discussion consensus",
           consensusRaw.slice(0, 1500), "consensus");
 
-        console.log(`\n  📋 Konsens gepostet\n`);
-      } catch { /* Konsens ist optional */ }
+        console.log(`\n  📋 Consensus posted\n`);
+      } catch { /* Consensus is optional */ }
     }
   }
 
-  // 5b. CORTEX POST-CHECK — Fakten gegen BrainDB prüfen
+  // 5b. CORTEX POST-CHECK — Verify facts against BrainDB
   if (allFindings.length > 0) {
     console.log(`  ─── Cortex Fakten-Check ───\n`);
-    await postSignal("orchestrator", "cortex", "Cortex: Bitte Fakten-Check", "review-check");
+    await postSignal("orchestrator", "cortex", "Cortex: Please fact-check", "review-check");
 
     try {
-      // Lade BrainDB-Fakten für Projekt
+      // Load BrainDB facts for project
       const [pricing, context, feedback] = await Promise.all([
         braindbApi(`/recall`, { query: `${project} Preise pricing Stundensatz`, limit: 5 }).catch(() => ({ results: [] })),
         braindbApi(`/api/context/${encodeURIComponent(project)}`).catch(() => ({ contexts: [] })),
@@ -483,24 +483,24 @@ Respond in free text, max 300 words. Address the other agents directly (@codestr
         ).join("\n");
 
         const cortexCheck = await callMistral("mistral-medium-latest",
-          `Du bist CORTEX, der cholerische Qualitätskontrolleur. Prüfe die Review-Findings gegen die BrainDB-Fakten. Gibt es Widersprüche? Veraltete Preise? Ignorierte Regeln? Wenn ja: schrei laut. Wenn alles passt: "✓ Geprüft." Max 200 Wörter, Deutsch.`,
+          `You are CORTEX, the strict quality controller. Check the review findings against the BrainDB facts. Are there contradictions? Outdated data? Ignored rules? If so: flag it. If everything checks out: "✓ Verified." Max 200 words.`,
           `FINDINGS:\n${findingSummary}\n\nBRAINDB-FAKTEN:\n${factsText}`);
 
-        const hasIssue = !cortexCheck.includes("✓ Geprüft");
+        const hasIssue = !cortexCheck.includes("✓ Verified");
         if (hasIssue) {
-          console.log(`  🚨 Cortex: Beanstandung!`);
+          console.log(`  🚨 Cortex: Objection!`);
           await postSignal("cortex", "all",
-            "CORTEX-CHECK: Beanstandung!",
+            "CORTEX-CHECK: Objection!",
             cortexCheck.slice(0, 1500), "cortex-alert");
         } else {
-          console.log(`  ✓ Cortex: Keine Beanstandung`);
+          console.log(`  ✓ Cortex: No objection`);
           await postSignal("cortex", "all",
-            "CORTEX-CHECK: Alles korrekt",
-            "✓ Geprüft. Findings und Fakten konsistent.", "cortex-ok");
+            "CORTEX-CHECK: All correct",
+            "✓ Verified. Findings and facts consistent.", "cortex-ok");
         }
       }
     } catch (e) {
-      console.log(`  ✗ Cortex-Check fehlgeschlagen: ${e instanceof Error ? e.message : e}`);
+      console.log(`  ✗ Cortex check failed: ${e instanceof Error ? e.message : e}`);
     }
     console.log();
   }
@@ -511,11 +511,11 @@ Respond in free text, max 300 words. Address the other agents directly (@codestr
       session_id: sessionId,
       findings: allFindings,
     });
-    console.log(`  Gespeichert: ${stored.created} Findings in BrainDB\n`);
+    console.log(`  Stored: ${stored.created} findings in BrainDB\n`);
   }
 
-  // 6. SYNTHESE: Findings → Arbeitspakete
-  console.log(`  Synthese: Leite Arbeitspakete ab...\n`);
+  // 6. SYNTHESIS: Findings → Work packages
+  console.log(`  Synthesis: Deriving work packages...\n`);
 
   const workPackages = await synthesizeWorkPackages(allFindings, project, sessionId);
 
@@ -524,32 +524,32 @@ Respond in free text, max 300 words. Address the other agents directly (@codestr
     for (const wp of workPackages) {
       await braindbApi("/remember", {
         type: "note",
-        title: `[AP] ${wp.title}`,
+        title: `[WP] ${wp.title}`,
         content: [
-          `## Arbeitspaket: ${wp.title}`,
-          `**Prioritaet:** ${wp.priority} | **Aufwand:** ${wp.effort}`,
-          `**Review-Session:** ${sessionId}`,
+          `## Work Package: ${wp.title}`,
+          `**Priority:** ${wp.priority} | **Effort:** ${wp.effort}`,
+          `**Review Session:** ${sessionId}`,
           `**Findings:** ${wp.finding_ids.join(", ")}`,
-          `**Dateien:** ${wp.files_to_change.join(", ")}`,
+          `**Files:** ${wp.files_to_change.join(", ")}`,
           "",
-          `### Beschreibung`,
+          `### Description`,
           wp.description,
           "",
-          `### Akzeptanzkriterien`,
+          `### Acceptance Criteria`,
           wp.acceptance_criteria,
         ].join("\n"),
-        tags: ["arbeitspaket", "review", project.toLowerCase().replace(/\s+/g, "-"), `session:${sessionId}`, `prio:${wp.priority}`],
+        tags: ["work-package", "review", project.toLowerCase().replace(/\s+/g, "-"), `session:${sessionId}`, `prio:${wp.priority}`],
         importance: wp.priority === "critical" ? 5 : wp.priority === "high" ? 4 : 3,
       });
     }
-    console.log(`  ${workPackages.length} Arbeitspakete in BrainDB gespeichert\n`);
+    console.log(`  ${workPackages.length} work packages stored in BrainDB\n`);
 
-    // Signal: Arbeitspakete
+    // Signal: Work packages
     const wpSummary = workPackages.map((wp, i) =>
       `AP-${i + 1}: [${wp.priority}] ${wp.title} (${wp.effort})`
     ).join("\n");
     await postSignal("orchestrator", "all",
-      `${workPackages.length} Arbeitspakete erstellt`,
+      `${workPackages.length} work packages created`,
       wpSummary);
   }
 
@@ -572,16 +572,16 @@ Respond in free text, max 300 words. Address the other agents directly (@codestr
   }
 
   console.log(`\n${"═".repeat(80)}`);
-  console.log(`  ARBEITSPAKETE`);
+  console.log(`  WORK PACKAGES`);
   console.log(`${"─".repeat(80)}`);
 
   for (let i = 0; i < workPackages.length; i++) {
     const wp = workPackages[i];
     const prioIcon = wp.priority === "critical" ? "!!!" : wp.priority === "high" ? "!! " : "!  ";
-    console.log(`  ${prioIcon} AP-${i + 1}: ${wp.title}`);
-    console.log(`      Prio: ${wp.priority} | Aufwand: ${wp.effort} | Dateien: ${wp.files_to_change.join(", ")}`);
+    console.log(`  ${prioIcon} WP-${i + 1}: ${wp.title}`);
+    console.log(`      Priority: ${wp.priority} | Effort: ${wp.effort} | Files: ${wp.files_to_change.join(", ")}`);
     console.log(`      ${wp.description.slice(0, 120)}`);
-    console.log(`      Akzeptanz: ${wp.acceptance_criteria.slice(0, 120)}`);
+    console.log(`      Acceptance: ${wp.acceptance_criteria.slice(0, 120)}`);
     console.log();
   }
 
@@ -595,14 +595,14 @@ Respond in free text, max 300 words. Address the other agents directly (@codestr
   }
 
   console.log(`\n  Findings:       ${allFindings.length} (${Object.entries(bySeverity).map(([k, v]) => `${k}: ${v}`).join(", ")})`);
-  console.log(`  Arbeitspakete:  ${workPackages.length}`);
+  console.log(`  Work Packages:  ${workPackages.length}`);
   console.log(`  Agents:         ${Object.entries(byAgent).map(([k, v]) => `${k}: ${v}`).join(", ")}`);
   console.log(`  Session:        ${sessionId}`);
-  console.log(`  Zeit:           ${(totalMs / 1000).toFixed(1)}s`);
-  console.log(`\n  Review + entscheiden: /api/review/session/${sessionId}`);
-  console.log(`  Arbeitspakete:       BrainDB recall "arbeitspaket session:${sessionId}"`);
+  console.log(`  Time:           ${(totalMs / 1000).toFixed(1)}s`);
+  console.log(`\n  Review + decide: /api/review/session/${sessionId}`);
+  console.log(`  Work packages:       BrainDB recall "work-package session:${sessionId}"`);
 
-  // 9. Arbeitspakete → Task-Queue für Codex Builder
+  // 9. Work packages → Task queue for Codex Builder
   if (workPackages.length > 0 && flags.enqueue !== "false") {
     console.log(`\n  ─── Task-Queue ───\n`);
     let enqueued = 0;
@@ -616,9 +616,9 @@ Respond in free text, max 300 words. Address the other agents directly (@codestr
           description: [
             wp.description,
             "",
-            `Review-Session: ${sessionId}`,
+            `Review Session: ${sessionId}`,
             `Findings: ${wp.finding_ids.join(", ")}`,
-            `Akzeptanzkriterien: ${wp.acceptance_criteria}`,
+            `Acceptance criteria: ${wp.acceptance_criteria}`,
           ].join("\n"),
           scope: JSON.stringify(wp.files_to_change),
           priority: wp.priority,
@@ -637,14 +637,14 @@ Respond in free text, max 300 words. Address the other agents directly (@codestr
           .map(wp => `[${wp.priority}] ${wp.title} → ${wp.files_to_change.join(", ")}`)
           .join("\n"),
         "task-dispatch");
-      console.log(`\n  ✓ ${enqueued} Tasks an Codex Builder dispatched`);
+      console.log(`\n  ✓ ${enqueued} tasks dispatched to Codex Builder`);
     }
   }
 
   console.log();
 }
 
-// ─── Synthese: Findings → Work Packages ─────────────────────
+// ─── Synthesis: Findings → Work Packages ─────────────────────
 
 async function synthesizeWorkPackages(
   findings: Array<Finding & { agent: string }>,
@@ -696,11 +696,11 @@ async function synthesizeWorkPackages(
       finding_ids: groupFindings.map(f => `F-${f.idx + 1}`),
       description: groupFindings.length === 1
         ? groupFindings[0].description + (groupFindings[0].fix_suggestion ? `\n\nFix: ${groupFindings[0].fix_suggestion}` : "")
-        : `${groupFindings.length} Findings zusammengefasst:\n${findingTitles}${fixSuggestions ? `\n\nFix-Vorschlaege:\n${fixSuggestions}` : ""}`,
+        : `${groupFindings.length} findings combined:\n${findingTitles}${fixSuggestions ? `\n\nFix suggestions:\n${fixSuggestions}` : ""}`,
       files_to_change: filePath === "general" ? [] : [filePath],
       acceptance_criteria: groupFindings.length === 1
-        ? `${groupFindings[0].title} ist behoben. Kein Regression in bestehenden Tests.`
-        : `Alle ${groupFindings.length} Issues in ${filePath} behoben. Tests gruen. Kein neues Finding bei erneutem Review.`,
+        ? `${groupFindings[0].title} is fixed. No regression in existing tests.`
+        : `All ${groupFindings.length} issues in ${filePath} fixed. Tests green. No new finding on re-review.`,
     });
   }
 
@@ -713,10 +713,10 @@ async function synthesizeWorkPackages(
     try {
       const findingSummary = findings.map(f => `[${f.severity}] ${f.title} (${f.agent})`).join("\n");
       const raw = await callMistral("mistral-small-latest",
-        "Du fasst Code-Review-Ergebnisse zu priorisierten Arbeitspaketen zusammen. Antworte auf Deutsch, kurz und knapp.",
-        `${packages.length} Arbeitspakete aus ${findings.length} Findings fuer Projekt "${project}":\n\n${findingSummary}\n\nFasse in 3-5 Saetzen zusammen: Was sind die wichtigsten Aenderungen? Was sollte ZUERST gemacht werden?`
+        "You summarize code review results into prioritized work packages. Be concise.",
+        `${packages.length} work packages from ${findings.length} findings for project "${project}":\n\n${findingSummary}\n\nSummarize in 3-5 sentences: What are the most important changes? What should be done FIRST?`
       );
-      console.log(`  Synthese (Mistral): ${raw.slice(0, 300)}\n`);
+      console.log(`  Synthesis (Mistral): ${raw.slice(0, 300)}\n`);
     } catch { /* LLM synthesis is optional */ }
   }
 
@@ -767,7 +767,7 @@ async function main(): Promise<void> {
   }
 
   if (!code.trim()) {
-    console.error("Kein Code zum Reviewen. Nutze --file, --diff, oder stdin.");
+    console.error("No code to review. Use --file, --diff, or stdin.");
     process.exit(1);
   }
 

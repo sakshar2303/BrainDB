@@ -1,10 +1,8 @@
 /**
- * Inception Knowledge Agent — Naechtlicher Self-Learning Agent fuer BrainDB
+ * Inception Knowledge Agent — Nightly self-learning agent for BrainDB
  *
- * Pipeline: Memory-Selektion → Pre-Gate (14B/Mistral) → Query-Gen (14B/Mistral) → Web-Search (SearXNG)
+ * Pipeline: Memory selection → Pre-Gate (14B/Mistral) → Query-Gen (14B/Mistral) → Web-Search (SearXNG)
  *           → Fact-Check (Mistral) → Contradiction Check → Finding Storage (Transaction) → Graph Enrichment
- *
- * Referenz: KONZEPT_INCEPTION_KNOWLEDGE.md
  */
 
 import type BetterSqlite3 from "better-sqlite3";
@@ -53,7 +51,7 @@ export interface InceptionOptions {
   searxngUrl?: string;
   ollamaUrl?: string;
   mistralApiKey?: string;
-  /** Wenn true: Pre-Gate und Query-Gen nutzen Mistral statt Ollama (GPU-PC offline) */
+  /** If true: Pre-Gate and Query-Gen use Mistral instead of Ollama (GPU server offline) */
   ollamaFallbackToMistral?: boolean;
 }
 
@@ -118,7 +116,7 @@ async function callLLM(
   if (mistralApiKey) {
     return { text: await callMistral(prompt, MISTRAL_MODEL, mistralApiKey), usedMistral: true };
   }
-  throw new Error("No LLM available: GPU-PC offline and no Mistral API key");
+  throw new Error("No LLM available: GPU server offline and no Mistral API key");
 }
 
 // ─── Helper: Ollama 14B ────────────────────────────────────────
@@ -230,7 +228,7 @@ async function searchSearXNG(query: string, searxngUrl: string): Promise<SearchR
   }
 }
 
-// ─── Pre-Gate: Lohnt sich Recherche? ─────────────────────────
+// ─── Pre-Gate: Is research worthwhile? ────────────────────────
 
 async function preGate(
   memory: MemoryRow,
@@ -238,25 +236,25 @@ async function preGate(
   mistralApiKey: string | undefined,
   ollamaAvailable: boolean
 ): Promise<{ worth: boolean; reason: string; usedMistral: boolean }> {
-  const prompt = `Analysiere diese Memory und entscheide: Lohnt sich eine Internet-Recherche?
+  const prompt = `Analyze this memory and decide: Is internet research worthwhile?
 
-Titel: ${memory.title}
-Typ: ${memory.type}
-Inhalt (gekuerzt): ${memory.content.slice(0, 500)}
+Title: ${memory.title}
+Type: ${memory.type}
+Content (truncated): ${memory.content.slice(0, 500)}
 
-Antworte NUR mit JSON: {"worth_researching": true, "reason": "kurze Begruendung"}
-oder: {"worth_researching": false, "reason": "kurze Begruendung"}
+Respond ONLY with JSON: {"worth_researching": true, "reason": "brief reason"}
+or: {"worth_researching": false, "reason": "brief reason"}
 
-Kriterien fuer "true":
-- Enthaelt technische Fakten die sich aendern koennten (Versionen, Ports, URLs)
-- Referenziert Standards/Normen die aktualisiert werden
-- Beschreibt Best Practices die veralten koennten
-- Enthaelt Behauptungen die ueberpruefbar sind
+Criteria for "true":
+- Contains technical facts that could change (versions, ports, URLs)
+- References standards/norms that get updated
+- Describes best practices that could become outdated
+- Contains verifiable claims
 
-Kriterien fuer "false":
-- Rein interne Entscheidung (z.B. "Wir nutzen Bun statt Node")
-- Persoenliche Notiz ohne externe Fakten
-- Bereits als "verified" markiert UND juenger als 14 Tage`;
+Criteria for "false":
+- Purely internal decision (e.g. "We use Bun instead of Node")
+- Personal note without external facts
+- Already marked as "verified" AND less than 14 days old`;
 
   try {
     const llmResult = await callLLM(prompt, ollamaUrl, mistralApiKey, ollamaAvailable);
@@ -286,18 +284,18 @@ async function generateQueries(
   mistralApiKey: string | undefined,
   ollamaAvailable: boolean
 ): Promise<{ queries: string[]; usedMistral: boolean }> {
-  const prompt = `Generiere 2-3 praezise Suchbegriffe fuer eine Internet-Recherche zu dieser Memory.
+  const prompt = `Generate 2-3 precise search terms for internet research on this memory.
 
-Titel: ${memory.title}
-Typ: ${memory.type}
-Inhalt: ${memory.content.slice(0, 800)}
+Title: ${memory.title}
+Type: ${memory.type}
+Content: ${memory.content.slice(0, 800)}
 
-Die Suchbegriffe sollen:
-- Fakten in der Memory ueberpruefen (Versionen, Status, URLs)
-- Verwandtes Wissen finden (Alternativen, Updates, Best Practices)
-- NICHT generisch sein ("was ist X") sondern spezifisch ("X version 2026", "X security advisory")
+The search terms should:
+- Verify facts in the memory (versions, status, URLs)
+- Find related knowledge (alternatives, updates, best practices)
+- NOT be generic ("what is X") but specific ("X version 2026", "X security advisory")
 
-Antworte NUR mit JSON: {"queries": ["query1", "query2", "query3"]}`;
+Respond ONLY with JSON: {"queries": ["query1", "query2", "query3"]}`;
 
   try {
     const llmResult = await callLLM(prompt, ollamaUrl, mistralApiKey, ollamaAvailable);
@@ -330,38 +328,38 @@ async function factCheck(
     .map((r) => `[${r.title}](${r.url}): ${r.snippet}`)
     .join("\n\n");
 
-  const prompt = `Du bist ein Fact-Checker. Vergleiche die gespeicherte Memory mit den Recherche-Ergebnissen.
+  const prompt = `You are a fact-checker. Compare the stored memory with the research results.
 
-## Gespeicherte Memory
-Titel: ${memory.title}
-Typ: ${memory.type}
-Inhalt: ${memory.content.slice(0, 1500)}
+## Stored Memory
+Title: ${memory.title}
+Type: ${memory.type}
+Content: ${memory.content.slice(0, 1500)}
 
-## Recherche-Ergebnisse
+## Research Results
 ${context}
 
-Analysiere:
-1. Ist die Memory noch korrekt? (confirmed / outdated / partially_wrong / unverifiable)
-2. Gibt es neue relevante Informationen?
-3. Gibt es Widersprueche?
+Analyze:
+1. Is the memory still correct? (confirmed / outdated / partially_wrong / unverifiable)
+2. Are there new relevant findings?
+3. Are there contradictions?
 
-Antworte als JSON:
+Respond as JSON:
 {
   "validation_status": "confirmed|outdated|partially_wrong|unverifiable",
   "confidence": 1-5,
   "findings": [
     {
       "type": "confirmation|update|contradiction|new_knowledge",
-      "summary": "Was wurde gefunden",
-      "detail": "Ausfuehrlichere Erklaerung",
+      "summary": "What was found",
+      "detail": "More detailed explanation",
       "source_urls": ["url1", "url2"],
       "relevance": 1-5
     }
   ],
-  "suggested_update": "Falls die Memory aktualisiert werden sollte, der vorgeschlagene neue Text (oder null)"
+  "suggested_update": "If the memory should be updated, the suggested new text (or null)"
 }
 
-Maximal 3 Findings. Nur wirklich relevante Erkenntnisse. Antworte NUR mit JSON, kein Markdown.`;
+Maximum 3 findings. Only truly relevant insights. Respond ONLY with JSON, no markdown.`;
 
   const raw = await callMistral(prompt, MISTRAL_MODEL, apiKey);
 
@@ -484,11 +482,11 @@ function storeFinding(
 
   const content =
     `${finding.detail}\n\n` +
-    `**Typ:** ${finding.type}\n` +
-    `**Quellen:** ${finding.source_urls.join(", ") || "keine"}\n` +
-    `**Original-Memory:** ${sourceMemoryId}\n` +
-    `**Inception-Tiefe:** ${depth}\n` +
-    `**Relevanz:** ${finding.relevance}/5`;
+    `**Type:** ${finding.type}\n` +
+    `**Sources:** ${finding.source_urls.join(", ") || "none"}\n` +
+    `**Original Memory:** ${sourceMemoryId}\n` +
+    `**Inception Depth:** ${depth}\n` +
+    `**Relevance:** ${finding.relevance}/5`;
 
   const tags = JSON.stringify(["inception", `depth-${depth}`, finding.type]);
   const importance = Math.min(finding.relevance, MAX_FINDING_IMPORTANCE);
@@ -583,7 +581,7 @@ function checkContradiction(
     factCheckResult.validation_status === "partially_wrong"
   ) {
     const description =
-      "Inception Knowledge hat Widersprueche zur aktuellen Faktenlage gefunden: " +
+      "Inception Knowledge found contradictions with current facts: " +
       factCheckResult.findings.map((f) => f.summary).join("; ");
 
     const severity = memory.importance >= 4 ? "high" : "medium";
@@ -645,12 +643,12 @@ export async function runInception(
   const startTime = Date.now();
   const errors: string[] = [];
 
-  // ── GPU-PC Health Check ──────────────────────────────────
+  // ── GPU server Health Check ──────────────────────────────
   const ollamaAvailable = await checkOllamaHealth(ollamaUrl);
   if (!ollamaAvailable) {
-    console.log(`[inception] GPU-PC offline — switching to Mistral API fallback`);
+    console.log(`[inception] GPU server offline — switching to Mistral API fallback`);
     if (!mistralApiKey) {
-      console.error(`[inception] GPU-PC offline and no MISTRAL_API_KEY — cannot proceed`);
+      console.error(`[inception] GPU server offline and no MISTRAL_API_KEY — cannot proceed`);
       return {
         run_id: 0,
         memories_selected: 0,
@@ -660,11 +658,11 @@ export async function runInception(
         graph_links_added: 0,
         cost_estimate_eur: 0,
         duration_ms: Date.now() - startTime,
-        errors: ["No LLM available: GPU-PC offline and no Mistral API key"],
+        errors: ["No LLM available: GPU server offline and no Mistral API key"],
       };
     }
   } else {
-    console.log(`[inception] GPU-PC online — using Ollama ${OLLAMA_MODEL}`);
+    console.log(`[inception] GPU server online — using Ollama ${OLLAMA_MODEL}`);
   }
 
   const result: InceptionResult = {

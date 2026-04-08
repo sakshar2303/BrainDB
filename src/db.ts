@@ -69,8 +69,8 @@ db.function("relevance_score_v3", { deterministic: true }, (importance: number, 
   const recency = Math.max(0.1, 1.0 - (daysSince / 30) * 0.9);
   const accessFreq = Math.min(1.0, Math.log(access_count + 1) / Math.log(50));
   let score = (importance / 5) * 0.4 + recency * 0.3 + accessFreq * 0.2 + 0.1;
-  // Type-based boosts/penalties
-  const typeBoost: Record<string, number> = {
+  // Type-based boosts/penalties — keyed by MemoryType + "handover" (virtual type from search)
+  const typeBoost: Readonly<Record<MemoryType | "handover", number>> = {
     decision:   0.3,   // authoritative
     project:    0.1,   // real project knowledge
     feedback:   0.1,   // behavioral rules
@@ -84,7 +84,8 @@ db.function("relevance_score_v3", { deterministic: true }, (importance: number, 
     research:  -0.1,   // often outdated
     handover:  -0.15,  // archive character
   };
-  const boost = typeBoost[memType || "note"] ?? 0;
+  const normalizedType = (memType || "note") as keyof typeof typeBoost;
+  const boost = typeBoost[normalizedType] ?? 0;
   score = Math.min(1.0, score + boost);
   return Math.max(0, score);
 });
@@ -96,7 +97,7 @@ db.function("freshness_score", { deterministic: true }, (confidence: number | nu
   if (!valid_from) return conf;
 
   // Dynamic half-life per memory type (Mistral's recommendation)
-  const halfLifeDays: Record<string, number> = {
+  const halfLifeDays: Readonly<Record<MemoryType, number>> = {
     credential: 90,      // credentials change less often
     service: 30,         // services change regularly
     project: 60,         // project status evolves moderately
@@ -109,7 +110,8 @@ db.function("freshness_score", { deterministic: true }, (confidence: number | nu
     research: 60,        // research findings age moderately
     decision: 365,       // decisions are long-lived authoritative facts
   };
-  const halfLife = halfLifeDays[memType || "service"] || 30;
+  const normalizedType = (memType || "service") as MemoryType;
+  const halfLife = halfLifeDays[normalizedType] || 30;
 
   const now = Date.now();
   const from = safeParseDateMs(valid_from);
@@ -255,9 +257,9 @@ try {
       DROP TABLE access_log;
       ALTER TABLE access_log_new RENAME TO access_log;
     `);
-    console.log("[migration] access_log: ON DELETE CASCADE hinzugefuegt");
+    console.log("[migration] access_log: ON DELETE CASCADE added");
   }
-} catch { /* Tabelle existiert ggf. noch nicht */ }
+} catch { /* Table may not exist yet */ }
 
 // Relations (graph edges between memories)
 db.exec(`

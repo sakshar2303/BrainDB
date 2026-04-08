@@ -316,7 +316,7 @@ app.get("/graph/dedup/preview", (c) => {
 app.post("/graph/dedup", async (c) => {
   const result = mergeEntityDuplicates(false);
   console.log(`[dedup] Merged ${result.merged} duplicate entities (${result.before} → ${result.after})`);
-  sendMatrixNotification(`🔗 Entity Dedup\n━━━━━━━━━━━━━━━━━━━━━━━\n${result.merged} Duplikate gemerged (${result.before} → ${result.after})`);
+  sendMatrixNotification(`Entity Dedup: ${result.merged} duplicates merged (${result.before} → ${result.after})`);
   return c.json(result);
 });
 

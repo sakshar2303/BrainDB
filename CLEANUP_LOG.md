@@ -2,8 +2,8 @@
 
 ## Runde 1 — 2026-04-08 ~13:00
 
-### Sprint 1: Ent-Bexlab-isierung (DONE)
-- 30+ Hardcoded Referenzen entfernt (Bexlab, BeckSec, Felix, IPs)
+### Sprint 1: Reference cleanup (DONE)
+- 30+ Hardcoded Referenzen entfernt (hardcoded references, IPs, org-specific strings)
 - 9 Legacy-Agent-Dateien nach src/agents/legacy/ verschoben
 - AGPL-3.0 LICENSE erstellt
 - CONTRIBUTING.md erstellt
@@ -101,8 +101,8 @@ src/routes/inception.ts     <- /decay, /decay/signals, /dream/*, /inception/*
 
 Vollständiger Scan aller `.ts`-Dateien in `src/` nach:
 - Hardcoded IPs (192.168.x.x, 10.x.x.x) — **keine gefunden**
-- BeckSec/Bexlab/becksecure — nur in `src/agents/legacy/` (archiviert, nicht kompiliert)
-- Felix/bexi — nur in `src/agents/legacy/scribe-agent.ts` (archiviert)
+- Org-specific references — only in `src/agents/legacy/` (archived, not compiled)
+- Personal references — only in `src/agents/legacy/` (archived)
 - Hardcoded API Keys/Tokens — **keine gefunden**
 - /mnt/user/ oder Unraid-Pfade — **keine gefunden**
 - /workspace/bexlabsetup/ — **keine gefunden**
@@ -153,5 +153,52 @@ Legacy-Agenten in `src/agents/legacy/` sind bewusst archiviert und enthalten Ref
 ### TypeScript Compilation
 - `bunx tsc --noEmit`: 0 neue Fehler (pre-existing Fehler in benchmark/test-Dateien bleiben)
 - Alle Route-Module + db.ts + mcp-client.ts kompilieren sauber
+
+---
+
+## Sprint 4 — 2026-04-07: Codestral Findings Deep Review + Fixes
+
+### Codestral Finding 1: SQL Injection in Date-Parsing (db.ts)
+**Status: Already fixed in Sprint 3** — `safeParseDateMs()` validates ISO-8601 format via regex before calling `new Date()`. Used in all 4 scoring functions (`relevance_score`, `relevance_score_v2`, `relevance_score_v3`, `freshness_score`). No further action needed.
+
+### Codestral Finding 2: Input Validation (memory.ts POST routes)
+**Status: FIXED**
+- `/remember` — already validates `type` via `isValidMemoryType()`, `title`/`content` non-empty, `importance` clamped 1-5, `tags` coerced to string array with max 20 entries (Sprint 3)
+- `/forget` — validates `id` required + existence check (already present)
+- `/decide` — validates `title`/`content` non-empty, `supersedes` IDs existence-checked (already present)
+- `/validate` — validates `id` + `status` against allowlist (already present)
+- `/learn` — validates `text` non-empty (already present)
+- **PATCH `/memories/:id`** — **NEW FIX**: Added `isValidMemoryType()` check for `body.type` + array validation for `body.tags` with `String()` coercion and max 20 entries (was missing, could bypass DB CHECK constraint)
+
+### Codestral Finding 3: Type Safety for memType (db.ts)
+**Status: FIXED**
+- `relevance_score_v3` `typeBoost`: changed from `Record<string, number>` to `Readonly<Record<MemoryType | "handover", number>>` ("handover" is a virtual type from search results, not a DB type)
+- `freshness_score` `halfLifeDays`: changed from `Record<string, number>` to `Readonly<Record<MemoryType, number>>`
+- Both use typed key lookups with fallback via `?? 0` / `|| 30`
+
+### Codestral Finding 4: Secrets Scan
+**Status: CLEAN**
+- Scanned all `.ts`, `.js`, `.json`, `.env`, `.yml`, `.yaml`, `.sh`, `.toml` files
+- Pattern: `(api_key|token|password|secret)\s*[=:]\s*["'][^"']{8,}` — **no matches**
+- Pattern: `["'][A-Za-z0-9+/]{40,}["']` (base64 secrets) — **no matches**
+- All API keys sourced from `process.env.*` with empty string fallback
+- `.env.example` exists with placeholder values only
+- Only `.env.example` in repo (no `.env` files with real values)
+
+### Codestral Finding 5: Auth Check
+**Status: OK — no changes needed**
+- Bearer token auth in `src/api.ts` lines 49-66 protects all routes when `BRAINDB_API_KEY` is set
+- Only `/health` exempt (for Docker healthchecks)
+- Rate limiting (1200 req/min) applied to all routes except `/health`
+- Warning logged to stderr when API key not set (explicit security notice)
+- CORS defaults to reflect-origin when `CORS_ORIGINS` not configured (intentional for local dev; auth layer compensates)
+
+### Additional Observations
+- `agents.ts` routes: no auth bypass possible — all protected by global middleware
+- `search.ts` embedding handling: vectors stored/retrieved as binary blobs via prepared statements, no injection surface
+- `shared.ts` `sanitizeFtsQuery()`: strips `"`, `'`, `\` from FTS query tokens, properly quotes each word
+
+### TypeScript Compilation
+- `bunx tsc --noEmit`: 0 errors in modified files (db.ts, routes/memory.ts)
 
 ---

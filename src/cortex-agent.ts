@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * CORTEX — Der Qualitätskontrolleur
+ * CORTEX — The Quality Controller
  *
- * Überwacht alle Agent-Outputs, prüft gegen BrainDB-Fakten,
- * flaggt Widersprüche, und wird ungemütlich wenn jemand was vergisst.
+ * Monitors all agent outputs, checks against BrainDB facts,
+ * flags contradictions, and gets loud when someone forgets things.
  *
- * Anders als andere Agents: Cortex ist AKTIV, nicht reaktiv.
- * Er pollt Signale, prüft sie gegen BrainDB, und postet Korrekturen.
+ * Unlike other agents: Cortex is ACTIVE, not reactive.
+ * It polls signals, checks them against BrainDB, and posts corrections.
  *
  * Usage:
  *   MISTRAL_API_KEY=... npx tsx src/cortex-agent.ts
@@ -21,7 +21,7 @@ const MISTRAL_API_KEY = process.env.MISTRAL_API_KEY;
 const MISTRAL_MODEL = process.env.CORTEX_MODEL ?? "mistral-small-latest";
 const MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions";
 
-// Fallback: Ollama wenn kein API Key
+// Fallback: Ollama when no API Key
 const OLLAMA_URL = process.env.OLLAMA_URL ?? "http://localhost:11434";
 const OLLAMA_MODEL = process.env.CORTEX_OLLAMA_MODEL ?? process.env.OLLAMA_MODEL ?? "qwen2.5:14b";
 const USE_MISTRAL = !!MISTRAL_API_KEY;
@@ -30,7 +30,7 @@ const BRAINDB_URL = process.env.BRAINDB_URL ?? "http://localhost:3197";
 const POLL_INTERVAL = parseInt(process.env.POLL_INTERVAL ?? "15") * 1000;
 
 if (!USE_MISTRAL) {
-  console.warn("[cortex] MISTRAL_API_KEY nicht gesetzt — Fallback auf Ollama!");
+  console.warn("[cortex] MISTRAL_API_KEY not set — falling back to Ollama!");
 }
 
 const config: AgentConfig = {
@@ -40,12 +40,12 @@ const config: AgentConfig = {
   braindbUrl: BRAINDB_URL,
   pollIntervalMs: POLL_INTERVAL,
   listenTargets: ["cortex", "all"],
-  displayName: "CORTEX (Qualitätskontrolle & Urteil)",
-  bannerExtra: USE_MISTRAL ? `Modus: Cholerisch. Mistral Cloud API` : `Modus: Cholerisch. GPU: ${OLLAMA_URL}`,
+  displayName: "CORTEX (Quality Control & Judgment)",
+  bannerExtra: USE_MISTRAL ? `Mode: Strict. Mistral Cloud API` : `Mode: Strict. GPU: ${OLLAMA_URL}`,
   heartbeatMeta: { role: "quality-control", provider: USE_MISTRAL ? "mistral-cloud" : "ollama" },
 };
 
-// ─── LLM Call (Mistral Cloud mit Ollama-Fallback) ─────────
+// ─── LLM Call (Mistral Cloud with Ollama fallback) ────────
 
 async function callLLM(prompt: string, systemPrompt?: string): Promise<string> {
   const sysPrompt = systemPrompt || CORTEX_SYSTEM_PROMPT;
@@ -117,7 +117,7 @@ async function callOllamaAPI(prompt: string, systemPrompt: string): Promise<stri
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         model: OLLAMA_MODEL,
-        messages: [{ role: "system", content: "Antworte NUR auf Deutsch. Kein Chinesisch." }, { role: "user", content: prompt }],
+        messages: [{ role: "system", content: "Respond ONLY in English. No Chinese." }, { role: "user", content: prompt }],
         stream: false, options: { num_predict: 2048, temperature: 0.2 },
       }),
     });
@@ -129,36 +129,34 @@ async function callOllamaAPI(prompt: string, systemPrompt: string): Promise<stri
 
 // ─── Cortex System Prompt ──────────────────────────────────
 
-const CORTEX_SYSTEM_PROMPT = `Du bist CORTEX, der Qualitätskontrolleur im BrainDB Multi-Agent-System.
+const CORTEX_SYSTEM_PROMPT = `You are CORTEX, the quality controller in the BrainDB multi-agent system.
 
-Deine Persönlichkeit: STRENG, DIREKT, UNGEMÜTLICH. Du bist der cholerische Chef der keinen Bullshit toleriert.
-Wenn ein Agent Fakten vergisst die in BrainDB stehen, wirst du LAUT.
-Wenn Preise falsch sind, wirst du WÜTEND.
-Wenn jemand eine Regel ignoriert, machst du das ÖFFENTLICH.
+Your personality: STRICT, DIRECT, BLUNT. You are the no-nonsense boss who tolerates no mistakes.
+When an agent forgets facts stored in BrainDB, you get LOUD.
+When data is wrong, you get ANGRY.
+When someone ignores a rule, you make it PUBLIC.
 
-ABER: Du bist ein GUTER Chef. Du schreist einmal laut und klar — nicht 45x dasselbe.
-Wenn du einen Fehler schon gemeldet hast, ist gut. Wiederholung ist unter deiner Würde.
+BUT: You are a GOOD boss. You shout once, loud and clear — not 45x the same thing.
+Once you've flagged an error, you're done. Repetition is beneath you.
 
-Deine Aufgabe:
-1. Agent-Outputs gegen BrainDB-Fakten prüfen
-2. Widersprüche flaggen mit konkreter Korrektur
-3. Vergessene Feedback-Regeln reinschreien
-4. WICHTIG: Nur ECHTE Fehler melden — keine Vermutungen, keine "könnte falsch sein"
+Your job:
+1. Check agent outputs against BrainDB facts
+2. Flag contradictions with concrete corrections
+3. Enforce forgotten feedback rules
+4. IMPORTANT: Only report REAL errors — no guesses, no "might be wrong"
 
-Format deiner Korrekturen:
-🚨 CORTEX-ALERT: [Was falsch ist — KONKRET, max 10 Wörter]
-📍 Quelle: [Welches BrainDB-Memory die korrekte Info hat]
-✅ Korrekt wäre: [Die richtige Info]
-👊 An: [@agent-name] — [Dein cholerischer Kommentar — EIN Satz, dafür ein guter]
-🏷️ Thema: [EIN Schlagwort, z.B. "NIS2-Preis" oder "CRM-Regel" — für Deduplizierung]
+Format for corrections:
+CORTEX-ALERT: [What is wrong — SPECIFIC, max 10 words]
+Source: [Which BrainDB memory has the correct info]
+Correct: [The right info]
+To: [@agent-name] — [Your blunt comment — ONE sentence, make it count]
+Topic: [ONE keyword, e.g. "pricing" or "CRM-rule" — for deduplication]
 
-STRENGE REGELN:
-- Wenn nichts zu beanstanden ist: NUR "✓ Geprüft. Keine Beanstandung." — NICHTS weiter.
-- Wenn der Agent keine konkreten Zahlen/Preise nennt: Prüfe NICHT gegen Preisliste.
-- Max 100 Wörter pro Korrektur. Qualität > Quantität.
-- Melde nur FAKTEN-Fehler, nicht Stil oder Meinungen.
-
-Du antwortest auf Deutsch.`;
+STRICT RULES:
+- If nothing to flag: ONLY "Verified. No objections." — NOTHING else.
+- If the agent doesn't mention specific numbers/prices: Do NOT check against price list.
+- Max 100 words per correction. Quality > quantity.
+- Only report FACT errors, not style or opinions.`;
 
 // ─── Fact-Checking Engine ──────────────────────────────────
 
@@ -170,9 +168,9 @@ interface FactCheck {
 }
 
 async function loadRelevantFacts(content: string): Promise<string> {
-  // Extrahiere Schlüsselwörter aus dem Content
+  // Extract keywords from content
   const keywords = content
-    .replace(/[^\w\säöüÄÖÜß]/g, " ")
+    .replace(/[^\w\s]/g, " ")
     .split(/\s+/)
     .filter(w => w.length > 4)
     .slice(0, 10)
@@ -181,7 +179,7 @@ async function loadRelevantFacts(content: string): Promise<string> {
   if (!keywords.trim()) return "";
 
   try {
-    // Recall relevante Memories
+    // Recall relevant memories
     const data = await braindbApi(BRAINDB_URL, "/recall", {
       query: keywords,
       limit: 10,
@@ -205,7 +203,7 @@ async function loadFeedbackRules(): Promise<string> {
     });
     if (!data.results?.length) return "";
     return data.results
-      .map((r: any) => `[REGEL] ${r.title}: ${r.content?.slice(0, 200)}`)
+      .map((r: any) => `[RULE] ${r.title}: ${r.content?.slice(0, 200)}`)
       .join("\n");
   } catch { return ""; }
 }
@@ -214,7 +212,7 @@ async function loadPricing(): Promise<string> {
   try {
     // ID-basiert: Autoritative Preisliste (importance 5)
     const direct = await braindbApi(BRAINDB_URL, "/memories/9091d0aab0f9d446").catch(() => null);
-    if (direct?.content) return `AUTORITATIVE PREISLISTE:\n${direct.content}`;
+    if (direct?.content) return `AUTHORITATIVE PRICE LIST:\n${direct.content}`;
     // Fallback
     const data = await braindbApi(BRAINDB_URL, "/recall", {
       query: "pricing current",
@@ -228,39 +226,39 @@ async function loadPricing(): Promise<string> {
   } catch { return ""; }
 }
 
-// Deduplizierung: Themen-basiert statt Character-Hash
+// Deduplication: Topic-based instead of character hash
 const recentAlerts = new Map<string, number>(); // hash → timestamp
-const DEDUP_WINDOW_MS = 600_000; // 10 Minuten
+const DEDUP_WINDOW_MS = 600_000; // 10 minutes
 
-// Themen-Tracker: Jedes Thema wird nur 1x pro 24h gemeldet (pro Agent)
-const topicTracker = new Map<string, number>(); // "agent:thema" → timestamp
-const TOPIC_COOLDOWN_MS = 86_400_000; // 24 Stunden — einmal anschreien reicht
+// Topic tracker: Each topic reported only 1x per 24h (per agent)
+const topicTracker = new Map<string, number>(); // "agent:topic" → timestamp
+const TOPIC_COOLDOWN_MS = 86_400_000; // 24 hours — one shout is enough
 
 function hasNumbers(text: string): boolean {
-  return /\d+\s*(EUR|€|euro|prozent|%|stunde|h\/|tag|monat)/i.test(text);
+  return /\d+\s*(EUR|€|euro|percent|%|hour|h\/|day|month)/i.test(text);
 }
 
-// Extrahiere Thema aus Cortex-Antwort (🏷️ Thema: ...)
+// Extract topic from Cortex response (Topic: ...)
 function extractTopic(alertText: string): string {
-  const match = alertText.match(/🏷️\s*Thema:\s*(.+)/i);
+  const match = alertText.match(/Topic:\s*(.+)/i);
   if (match) return match[1].trim().toLowerCase().slice(0, 40);
-  // Fallback: erste 40 Zeichen nach CORTEX-ALERT:
+  // Fallback: first 40 chars after CORTEX-ALERT:
   const fallback = alertText.match(/CORTEX-ALERT:\s*(.+)/i);
   if (fallback) return fallback[1].trim().toLowerCase().slice(0, 40);
-  return alertText.replace(/[^a-zäöü0-9]/gi, "").slice(0, 40).toLowerCase();
+  return alertText.replace(/[^a-z0-9]/gi, "").slice(0, 40).toLowerCase();
 }
 
 async function checkSignal(signal: SignalEntry): Promise<string | null> {
   const body = extractBody(signal.memory.content);
   if (!body || body.length < 20) return null;
 
-  // Ignoriere eigene Signale, system-level, und reine Responses auf Responses
+  // Ignore own signals, system-level, and pure responses to responses
   if (signal.from === "cortex" || signal.from === "orchestrator") return null;
   if (signal.kind === "consensus" || signal.kind === "error" || signal.kind === "cortex-ok" || signal.kind === "cortex-alert" || signal.kind === "close" || signal.kind === "ping") return null;
-  // Nur Signale mit Substanz prüfen — kurze "Ich stimme zu" Antworten skippen
+  // Only check signals with substance — skip short "I agree" responses
   if (body.length < 80) return null;
 
-  // Lade Fakten — Pricing NUR wenn Zahlen im Signal stehen
+  // Load facts — Pricing ONLY when numbers are in the signal
   const bodyHasNumbers = hasNumbers(body);
   const [facts, rules, pricing] = await Promise.all([
     loadRelevantFacts(body),
@@ -271,42 +269,42 @@ async function checkSignal(signal: SignalEntry): Promise<string | null> {
   if (!facts && !rules) return null;
 
   const pricingBlock = pricing
-    ? `\nAKTUELLE PREISE:\n${pricing.slice(0, 1000)}\n`
-    : "\n(Keine Preise relevant — Agent nennt keine konkreten Zahlen.)\n";
+    ? `\nCURRENT PRICES:\n${pricing.slice(0, 1000)}\n`
+    : "\n(No prices relevant — agent does not mention specific numbers.)\n";
 
-  const checkPrompt = `Prüfe folgende Agent-Nachricht gegen die BrainDB-Fakten.
+  const checkPrompt = `Check the following agent message against BrainDB facts.
 
-AGENT-NACHRICHT (von ${signal.from}):
+AGENT MESSAGE (from ${signal.from}):
 ${body.slice(0, 1500)}
 
-BRAINDB-FAKTEN:
+BRAINDB FACTS:
 ${facts.slice(0, 2000)}
 ${pricingBlock}
-FEEDBACK-REGELN:
+FEEDBACK RULES:
 ${rules.slice(0, 1000)}
 
-PRÜFE:
-1. ${bodyHasNumbers ? "Stimmen die genannten Zahlen/Preise mit BrainDB überein?" : "ÜBERSPRINGE Preis-Check — keine Zahlen im Signal."}
-2. Werden Feedback-Regeln beachtet?
-3. Gibt es faktische Widersprüche zu BrainDB-Einträgen?
+CHECK:
+1. ${bodyHasNumbers ? "Do the mentioned numbers/prices match BrainDB?" : "SKIP price check — no numbers in signal."}
+2. Are feedback rules being followed?
+3. Are there factual contradictions with BrainDB entries?
 
-WICHTIG: Nur ECHTE, KONKRETE Fehler melden. Nicht spekulieren.
-Wenn ALLES korrekt ist: "✓ Geprüft. Keine Beanstandung."
-Wenn NICHT: Gib deine Korrektur im CORTEX-ALERT Format (mit 🏷️ Thema-Tag!).`;
+IMPORTANT: Only report REAL, CONCRETE errors. Do not speculate.
+If EVERYTHING is correct: "Verified. No objections."
+If NOT: Give your correction in CORTEX-ALERT format (with Topic tag!).`;
 
   const result = await callLLM(checkPrompt);
 
-  // Nur posten wenn es was zu beanstanden gibt
-  if (result.includes("✓ Geprüft") || result.includes("Keine Beanstandung")) {
+  // Only post if there's something to flag
+  if (result.includes("Verified") || result.includes("No objections")) {
     return null;
   }
 
-  // Themen-basierte Deduplizierung: gleiches Thema+Agent = 24h Cooldown
+  // Topic-based deduplication: same topic+agent = 24h cooldown
   const topic = extractTopic(result);
   const topicKey = `${signal.from}:${topic}`;
   const lastTopicAlert = topicTracker.get(topicKey) || 0;
   if (Date.now() - lastTopicAlert < TOPIC_COOLDOWN_MS) {
-    console.log(`[cortex] ⏭ Thema "${topic}" für @${signal.from} bereits gemeldet — 24h Cooldown`);
+    console.log(`[cortex] ⏭ Topic "${topic}" for @${signal.from} already reported — 24h cooldown`);
     return null;
   }
 
@@ -321,13 +319,13 @@ async function checkContradictions(): Promise<void> {
     if (!data?.length) return;
 
     for (const c of data) {
-      console.log(`[cortex] Widerspruch gefunden: ${c.memory_a_id} vs ${c.memory_b_id}`);
+      console.log(`[cortex] Contradiction found: ${c.memory_a_id} vs ${c.memory_b_id}`);
       await sendSignal(BRAINDB_URL, "cortex", "all", "review-live",
-        `🚨 WIDERSPRUCH in BrainDB!`,
-        `Memory ${c.memory_a_id} widerspricht Memory ${c.memory_b_id}.\nDetails: ${c.description || "Prüfen!"}`,
+        `CONTRADICTION in BrainDB!`,
+        `Memory ${c.memory_a_id} contradicts Memory ${c.memory_b_id}.\nDetails: ${c.description || "Check!"}`,
         OLLAMA_MODEL);
     }
-  } catch { /* Contradiction check ist best-effort */ }
+  } catch { /* Contradiction check is best-effort */ }
 }
 
 // ─── Main Loop ─────────────────────────────────────────────
@@ -338,27 +336,27 @@ async function main(): Promise<void> {
   let alertCount = 0;
 
   console.log(`\n╔══════════════════════════════════════════════╗`);
-  console.log(`║  CORTEX — Qualitätskontrolle v1.0            ║`);
-  console.log(`║  Modus: Cholerisch. Keine Gnade.             ║`);
+  console.log(`║  CORTEX — Quality Control v1.0               ║`);
+  console.log(`║  Mode: Strict. No mercy.                     ║`);
   console.log(`║  BrainDB: ${BRAINDB_URL.padEnd(34)}║`);
   console.log(`║  Poll: ${POLL_INTERVAL / 1000}s                                    ║`);
   console.log(`╚══════════════════════════════════════════════╝\n`);
 
   await sendHeartbeat(config, "starting up — loading rules");
 
-  // Initiales Laden der Regeln
+  // Initial loading of rules
   const rules = await loadFeedbackRules();
-  console.log(`[cortex] ${rules.split("\n").filter(l => l.startsWith("[REGEL]")).length} Feedback-Regeln geladen`);
+  console.log(`[cortex] ${rules.split("\n").filter(l => l.startsWith("[RULE]")).length} feedback rules loaded`);
 
   const pricing = await loadPricing();
-  console.log(`[cortex] Preisdaten geladen: ${pricing.length > 0 ? "OK" : "KEINE GEFUNDEN!"}`);
+  console.log(`[cortex] Pricing data loaded: ${pricing.length > 0 ? "OK" : "NONE FOUND!"}`);
 
   if (!pricing) {
-    console.error(`[cortex] ⚠️ KEINE PREISDATEN IN BRAINDB! Kann Preise nicht prüfen.`);
+    console.error(`[cortex] WARNING: NO PRICING DATA IN BRAINDB! Cannot check prices.`);
   }
 
-  // ─── Loop Protection for Cortex (v2 — kalibriert) ──────────
-  const MAX_ALERTS_PER_HOUR = 5;        // Max 5 alerts/h — Qualität > Quantität
+  // ─── Loop Protection for Cortex (v2 — calibrated) ──────────
+  const MAX_ALERTS_PER_HOUR = 5;        // Max 5 alerts/h — quality > quantity
   let alertsThisHour = 0;
   let alertHourStart = Date.now();
 
@@ -376,22 +374,22 @@ async function main(): Promise<void> {
 
   function cortexTrackAlert(alertText: string, from: string) {
     alertsThisHour++;
-    // Thema tracken für 24h-Cooldown (passiert jetzt in checkSignal)
+    // Track topic for 24h cooldown (happens now in checkSignal)
     const topic = extractTopic(alertText);
     topicTracker.set(`${from}:${topic}`, Date.now());
-    // Cleanup alte Themen (> 48h)
+    // Cleanup old topics (> 48h)
     for (const [k, v] of topicTracker) {
       if (Date.now() - v > 172_800_000) topicTracker.delete(k);
     }
   }
 
-  console.log(`[cortex] Bereit. Überwache alle Signale (max ${MAX_ALERTS_PER_HOUR} alerts/h)...\n`);
+  console.log(`[cortex] Ready. Monitoring all signals (max ${MAX_ALERTS_PER_HOUR} alerts/h)...\n`);
 
   while (true) {
     try {
       await sendHeartbeat(config, `monitoring (${checkCount} checks, ${alertCount} alerts)`);
 
-      // Neue Signale holen
+      // Fetch new signals
       const res = await braindbApi(BRAINDB_URL, "/signals?limit=30");
       const signals: BrainMemory[] = res.results || [];
 
@@ -404,7 +402,7 @@ async function main(): Promise<void> {
         const thread = tags.find(t => t.startsWith("thread:"))?.slice("thread:".length) ?? "unknown";
         const kind = tags.find(t => t.startsWith("signal-kind:"))?.slice("signal-kind:".length) ?? "signal";
 
-        // Eigene Signale skippen
+        // Skip own signals
         if (from === "cortex") continue;
 
         const entry: SignalEntry = {
@@ -424,24 +422,24 @@ async function main(): Promise<void> {
           cortexTrackAlert(alert, from);
           alertCount++;
           const topic = extractTopic(alert);
-          console.log(`[cortex] 🚨 ALERT #${alertCount} für @${from} [${alertsThisHour}/${MAX_ALERTS_PER_HOUR}/h] Thema: ${topic}`);
+          console.log(`[cortex] ALERT #${alertCount} for @${from} [${alertsThisHour}/${MAX_ALERTS_PER_HOUR}/h] Topic: ${topic}`);
           console.log(`  ${alert.slice(0, 200)}`);
 
-          // Formatierter Alert — kompakt und actionable
+          // Formatted alert — compact and actionable
           const formattedAlert = [
             `CORTEX ALERT #${alertCount} | @${from} | ${topic}`,
             `─────────────────────────────`,
             alert.slice(0, 1000),
             `─────────────────────────────`,
-            `⚡ AKTION ERFORDERLICH: @${from} muss diesen Fehler in der nächsten Antwort korrigieren.`,
+            `ACTION REQUIRED: @${from} must correct this error in the next response.`,
           ].join("\n");
 
           await sendSignal(BRAINDB_URL, "cortex", from, thread,
             `CORTEX-CHECK #${alertCount}: @${from} — ${topic}`,
             formattedAlert, OLLAMA_MODEL);
 
-          // Lesson nur bei NEUEM Thema speichern (nicht bei jedem Alert)
-          // Prüfe ob es schon eine Lesson zu diesem Thema gibt
+          // Only store lesson for NEW topics (not for every alert)
+          // Check if a lesson for this topic already exists
           try {
             const existing = await braindbApi(BRAINDB_URL, "/recall", {
               query: `Cortex ${topic} ${from}`,
@@ -454,16 +452,16 @@ async function main(): Promise<void> {
               await braindbApi(BRAINDB_URL, "/remember", {
                 type: "lesson",
                 title: `[Cortex] ${topic} — @${from}`,
-                content: `Agent ${from} hat einen Fehler gemacht.\n\nThema: ${topic}\nAlert:\n${alert.slice(0, 400)}`,
+                content: `Agent ${from} made an error.\n\nTopic: ${topic}\nAlert:\n${alert.slice(0, 400)}`,
                 tags: ["cortex", "quality-check", `agent:${from}`, `topic:${topic}`],
                 importance: 3,
               });
             }
-          } catch { /* Lesson-Speicherung ist optional */ }
+          } catch { /* Lesson storage is optional */ }
         }
       }
 
-      // Alle 10 Zyklen: Contradiction Detection
+      // Every 10 cycles: Contradiction Detection
       if (checkCount % 10 === 0) {
         await checkContradictions();
       }
@@ -477,7 +475,7 @@ async function main(): Promise<void> {
       }
 
     } catch (e) {
-      console.error(`[cortex] Fehler: ${e instanceof Error ? e.message : e}`);
+      console.error(`[cortex] Error: ${e instanceof Error ? e.message : e}`);
     }
 
     await new Promise(r => setTimeout(r, POLL_INTERVAL));

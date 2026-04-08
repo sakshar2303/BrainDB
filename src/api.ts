@@ -86,7 +86,7 @@ app.use("*", async (c, next) => {
     }
   }
 
-  // Cleanup alte Einträge alle 5 Minuten
+  // Cleanup stale entries every 5 minutes
   if (rateLimitMap.size > 100) {
     for (const [k, v] of rateLimitMap) {
       if (now > v.reset) rateLimitMap.delete(k);
@@ -134,7 +134,7 @@ app.route("/", inceptionRoutes);
   }
 }
 
-// ─── Auto-Cleanup: Alte "Agent X down" Issues (>7 Tage) ──────
+// ─── Auto-Cleanup: Old "Agent X down" issues (>7 days) ───────
 {
   const decayedIssues = db.prepare(`
     DELETE FROM memories
@@ -143,11 +143,11 @@ app.route("/", inceptionRoutes);
       AND updated_at < datetime('now', '-7 days')
   `).run();
   if (decayedIssues.changes > 0) {
-    console.log(`[auto-cleanup] ${decayedIssues.changes} alte Agent-Down-Issues gelöscht`);
+    console.log(`[auto-cleanup] ${decayedIssues.changes} old agent-down issues deleted`);
   }
 }
 
-// ─── Auto-Cleanup: Veraltete Agent-IDs (>30 Tage inaktiv) ────
+// ─── Auto-Cleanup: Stale agent IDs (>30 days inactive) ───────
 {
   const staleAgents = db.prepare(`
     DELETE FROM agents
@@ -155,7 +155,7 @@ app.route("/", inceptionRoutes);
       AND last_seen < datetime('now', '-30 days')
   `).run();
   if (staleAgents.changes > 0) {
-    console.log(`[auto-cleanup] ${staleAgents.changes} veraltete Agent-IDs entfernt`);
+    console.log(`[auto-cleanup] ${staleAgents.changes} stale agent IDs removed`);
   }
 }
 
@@ -164,10 +164,10 @@ serve({ fetch: app.fetch, port: PORT }, () => {
   const total = (stmts.total.get() as any).total;
   console.log(`BrainDB API v1.5.0 listening on :${PORT} — ${total} memories, RAG + dedup + title-boost + type-boost active`);
 
-  // ─── Agent Recovery: alle 5 Minuten prüfen ────────────────
+  // ─── Agent Recovery: check every 5 minutes ─────────────────
   startRecoveryLoop(db);
 
-  // ─── autoDream Cronjob: alle 6 Stunden prüfen ────────────
+  // ─── autoDream Cronjob: check every 6 hours ───────────────
   const DREAM_INTERVAL = 6 * 3600 * 1000;
   const DREAM_MIN_NEW_MEMORIES = 5;
 
@@ -205,7 +205,7 @@ serve({ fetch: app.fetch, port: PORT }, () => {
   };
   scheduleDream();
 
-  // ─── GPU Pre-Flight: 01:50 — GPU-PC aufwecken ──────────────
+  // ─── GPU Pre-Flight: 01:50 — Wake GPU server ───────────────
   let lastPreflightDate = "";
 
   setInterval(async () => {
@@ -216,7 +216,7 @@ serve({ fetch: app.fetch, port: PORT }, () => {
     if (lastPreflightDate === today) return;
     lastPreflightDate = today;
 
-    console.log("[gpu-preflight] 01:50 — Wecke GPU-PC fuer naechtliche Jobs...");
+    console.log("[gpu-preflight] 01:50 — Waking GPU server for nightly jobs...");
     try {
       const result = await ensureLLMAvailable({
         ollamaUrl: OLLAMA_URL,
@@ -224,14 +224,14 @@ serve({ fetch: app.fetch, port: PORT }, () => {
         maxWaitSeconds: 180,
         preferLocal: true,
       });
-      console.log(`[gpu-preflight] Ergebnis: ${result.reason} (fallback=${result.fallback})`);
+      console.log(`[gpu-preflight] Result: ${result.reason} (fallback=${result.fallback})`);
     } catch (err: any) {
-      console.error(`[gpu-preflight] Fehler: ${err.message}`);
+      console.error(`[gpu-preflight] Error: ${err.message}`);
     }
   }, 60_000);
-  console.log("[gpu-preflight] Scheduled: GPU-PC WoL pre-flight um 01:50");
+  console.log("[gpu-preflight] Scheduled: GPU server WoL pre-flight at 01:50");
 
-  // ─── Inception Knowledge: täglich 02:30 ──────────────────
+  // ─── Inception Knowledge: daily at 02:30 ─────────────────
   const INCEPTION_BUDGET = 20;
   let lastInceptionDate = "";
 
@@ -252,7 +252,7 @@ serve({ fetch: app.fetch, port: PORT }, () => {
     const inceptionRunning = db.prepare("SELECT id FROM inception_runs WHERE status = 'running'").get();
     if (inceptionRunning) return;
 
-    console.log("[inception] Pruefe GPU-PC Verfuegbarkeit...");
+    console.log("[inception] Checking GPU server availability...");
     let ollamaUrl = OLLAMA_URL;
     try {
       const wakeup = await ensureLLMAvailable({
@@ -263,13 +263,13 @@ serve({ fetch: app.fetch, port: PORT }, () => {
       });
 
       if (wakeup.fallback) {
-        console.log(`[inception] GPU-PC offline — Inception nutzt Mistral fuer Pre-Gate/Queries (hoehere Kosten!)`);
+        console.log(`[inception] GPU server offline — Inception using Mistral for Pre-Gate/Queries (higher cost!)`);
       } else {
-        console.log(`[inception] GPU-PC bereit: ${wakeup.reason}`);
+        console.log(`[inception] GPU server ready: ${wakeup.reason}`);
       }
       ollamaUrl = wakeup.endpoint.type === "ollama" ? wakeup.endpoint.url : OLLAMA_URL;
     } catch (err: any) {
-      console.error(`[inception] GPU-Wakeup Fehler: ${err.message} — versuche trotzdem mit Standard-URL`);
+      console.error(`[inception] GPU wakeup error: ${err.message} — trying with default URL`);
     }
 
     console.log("[inception] Starting nightly knowledge enrichment...");
@@ -288,7 +288,7 @@ serve({ fetch: app.fetch, port: PORT }, () => {
   }, 60_000);
   console.log(`[inception] Scheduled: nightly at 02:30, budget ${INCEPTION_BUDGET} memories`);
 
-  // ─── WAL Checkpoint: alle 5 Minuten ──────────────────────
+  // ─── WAL Checkpoint: every 5 minutes ─────────────────────
   setInterval(() => {
     try {
       const result = db.pragma("wal_checkpoint(PASSIVE)") as any[];
@@ -343,11 +343,11 @@ serve({ fetch: app.fetch, port: PORT }, () => {
           try { unlinkSync(`${backupDir}/${f}`); } catch {}
         }
       } catch (e) {
-        console.error(`[auto-backup] FEHLER: ${e instanceof Error ? e.message : e}`);
+        console.error(`[auto-backup] ERROR: ${e instanceof Error ? e.message : e}`);
       }
       scheduleBackup();
     }, ms);
-    console.log(`[auto-backup] Nächstes Backup in ${Math.round(ms / 3600000)}h (03:00)`);
+    console.log(`[auto-backup] Next backup in ${Math.round(ms / 3600000)}h (03:00)`);
   };
   scheduleBackup();
 });

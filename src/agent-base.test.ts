@@ -1,5 +1,5 @@
 /**
- * Tests für BrainDB Agent Base — Signal-Protokoll, Helpers, Circuit Breaker
+ * Tests for BrainDB Agent Base — Signal Protocol, Helpers, Circuit Breaker
  *
  * Run: npx tsx --test src/agent-base.test.ts
  */
@@ -52,13 +52,13 @@ describe("extractBody", () => {
       "",
       "subject: Re: Test",
       "",
-      "Dies ist die eigentliche Antwort.",
+      "This is the actual response.",
     ].join("\n");
-    assert.equal(extractBody(content), "Dies ist die eigentliche Antwort.");
+    assert.equal(extractBody(content), "This is the actual response.");
   });
 
   it("extracts body from plain text without headers", () => {
-    assert.equal(extractBody("Einfacher Text"), "Einfacher Text");
+    assert.equal(extractBody("Simple text"), "Simple text");
   });
 
   it("handles multi-line body", () => {
@@ -67,13 +67,13 @@ describe("extractBody", () => {
       "from: ollama",
       "to: all",
       "",
-      "subject: Antwort",
+      "subject: Response",
       "",
-      "Zeile 1",
-      "Zeile 2",
-      "Zeile 3",
+      "Line 1",
+      "Line 2",
+      "Line 3",
     ].join("\n");
-    assert.equal(extractBody(content), "Zeile 1\nZeile 2\nZeile 3");
+    assert.equal(extractBody(content), "Line 1\nLine 2\nLine 3");
   });
 
   it("returns empty string for empty content", () => {

@@ -255,9 +255,9 @@ async function callWithRetry(callLLM: LLMCaller, prompt: string, circuit: Circui
     if (Date.now() - circuit.lastFailure > CIRCUIT_RESET_MS) {
       circuit.open = false;
       circuit.failures = 0;
-      console.log(`[circuit] Half-open — versuche erneut...`);
+      console.log(`[circuit] Half-open — retrying...`);
     } else {
-      throw new Error(`Circuit open — LLM nicht erreichbar (${circuit.failures} Fehler). Retry in ${Math.round((CIRCUIT_RESET_MS - (Date.now() - circuit.lastFailure)) / 1000)}s.`);
+      throw new Error(`Circuit open — LLM not reachable (${circuit.failures} failures). Retry in ${Math.round((CIRCUIT_RESET_MS - (Date.now() - circuit.lastFailure)) / 1000)}s.`);
     }
   }
 
@@ -279,7 +279,7 @@ async function callWithRetry(callLLM: LLMCaller, prompt: string, circuit: Circui
       lastError = e instanceof Error ? e : new Error(String(e));
       if (attempt < RETRY_MAX) {
         const delay = RETRY_DELAY_MS * (attempt + 1);
-        console.log(`[retry] Versuch ${attempt + 1}/${RETRY_MAX} fehlgeschlagen: ${lastError.message}. Warte ${delay}ms...`);
+        console.log(`[retry] Attempt ${attempt + 1}/${RETRY_MAX} failed: ${lastError.message}. Waiting ${delay}ms...`);
         await new Promise(r => setTimeout(r, delay));
       }
     }
@@ -290,7 +290,7 @@ async function callWithRetry(callLLM: LLMCaller, prompt: string, circuit: Circui
   circuit.lastFailure = Date.now();
   if (circuit.failures >= CIRCUIT_THRESHOLD) {
     circuit.open = true;
-    console.error(`[circuit] OPEN — ${circuit.failures} aufeinanderfolgende Fehler. Pause fuer ${CIRCUIT_RESET_MS / 1000}s.`);
+    console.error(`[circuit] OPEN — ${circuit.failures} consecutive failures. Pausing for ${CIRCUIT_RESET_MS / 1000}s.`);
   }
 
   throw lastError || new Error("LLM call failed");
@@ -466,7 +466,7 @@ export async function runAgent(config: AgentConfig, callLLM: LLMCaller): Promise
       if (isOrchestrated || isGroupDiscussion || isResponseFromOther) {
         const threadCtx = await getThreadContext(config, signal.thread, signal.memory.id);
         if (threadCtx) {
-          prompt = `KONTEXT DER BISHERIGEN DISKUSSION:\n\n${threadCtx}\n\n---\n\nNEUESTE NACHRICHT von ${signal.from}:\n${body}\n\n---\nDu bist ${agentName}. Reagiere auf die Diskussion. Stimme zu, widersprich, oder ergaenze. Max 3 Saetze.`;
+          prompt = `CONTEXT OF PREVIOUS DISCUSSION:\n\n${threadCtx}\n\n---\n\nLATEST MESSAGE from ${signal.from}:\n${body}\n\n---\nYou are ${agentName}. React to the discussion. Agree, disagree, or add. Max 3 sentences.`;
         }
       }
 
@@ -490,34 +490,34 @@ export async function runAgent(config: AgentConfig, callLLM: LLMCaller): Promise
         // Only topic-specific context is fetched per signal
         const context = await braindbApi(config.braindbUrl, "/recall", { query: body.slice(0, 100), limit: 5 }).catch(() => ({ results: [] }));
 
-        // Pricing: Autoritative Quelle bevorzugen (direkte ID, dann Fallback)
+        // Pricing: Prefer authoritative source (direct ID, then fallback)
         const pricingDirect = pricingById && pricingById.id ? [pricingById] : [];
         const pricingResults = pricingDirect.length
           ? pricingDirect
           : (pricingFallback.results ?? []);
-        // Nur importance >= 4 für Pricing
+        // Only importance >= 4 for pricing
         const trustedPricing = pricingResults.filter((r: any) => (r.importance ?? 0) >= 4);
 
         const parts: string[] = [];
         if (trustedPricing.length) {
-          parts.push("AKTUELLE PREISE (AUTORITATIV):\n" + trustedPricing.map((r: any) => `${r.title}: ${r.content?.slice(0, 500)}`).join("\n"));
+          parts.push("CURRENT PRICES (AUTHORITATIVE):\n" + trustedPricing.map((r: any) => `${r.title}: ${r.content?.slice(0, 500)}`).join("\n"));
         }
         if (feedback.results?.length) {
-          parts.push("REGELN:\n" + feedback.results.map((r: any) => `- ${r.title}: ${r.content?.slice(0, 150)}`).join("\n"));
+          parts.push("RULES:\n" + feedback.results.map((r: any) => `- ${r.title}: ${r.content?.slice(0, 150)}`).join("\n"));
         }
         if (context.results?.length) {
-          // v0.8: Kein type-Filter mehr, aber importance >= 3 und keine Signale
+          // v0.8: No type filter, but importance >= 3 and no signals
           const relevant = context.results.filter((r: any) =>
             (r.importance ?? 0) >= 3 && !r.title?.startsWith("signal:")
           );
           if (relevant.length) {
-            parts.push("KONTEXT:\n" + relevant.map((r: any) => `[${r.type}|imp:${r.importance}] ${r.title}: ${r.content?.slice(0, 200)}`).join("\n"));
+            parts.push("CONTEXT:\n" + relevant.map((r: any) => `[${r.type}|imp:${r.importance}] ${r.title}: ${r.content?.slice(0, 200)}`).join("\n"));
           }
         }
         if (parts.length) {
           sharedContext = "\n\n--- BRAINDB SHARED CONTEXT ---\n" + parts.join("\n\n") + "\n--- END CONTEXT ---\n\n";
         }
-      } catch { /* Shared context ist best-effort */ }
+      } catch { /* Shared context is best-effort */ }
 
       const enrichedPrompt = sharedContext ? prompt + sharedContext : prompt;
       state.transition("executing");
@@ -533,7 +533,7 @@ export async function runAgent(config: AgentConfig, callLLM: LLMCaller): Promise
       state.transition("idle");
       console.error(`[error] ${e instanceof Error ? e.message : e}`);
       await sendSignal(config.braindbUrl, agentName, signal.from, signal.thread, "Error",
-        `Fehler: ${e instanceof Error ? e.message : String(e)}`, config.model);
+        `Error: ${e instanceof Error ? e.message : String(e)}`, config.model);
     }
   };
 
@@ -551,10 +551,10 @@ export async function runAgent(config: AgentConfig, callLLM: LLMCaller): Promise
           // Skip our own responses
           if (s.from === agentName) continue;
           // Skip error signals — don't escalate failures into discussions
-          if (body.startsWith("Fehler:") || body.startsWith("Error:") || body.includes("Circuit open")) continue;
+          if (body.startsWith("Error:") || body.includes("Circuit open")) continue;
           // Stop signal: "STOP" or "HALT" from admin/orchestrator kills the thread
           if ((body.trim() === "STOP" || body.trim() === "HALT") && (s.from === "admin" || s.from === "orchestrator")) {
-            console.log(`[stop] Thread ${s.thread} gestoppt von ${s.from}`);
+            console.log(`[stop] Thread ${s.thread} stopped by ${s.from}`);
             // Mark all signals in this thread as processed so we never reply
             for (const other of signals) {
               if (other.thread === s.thread) processed.add(other.memory.id);

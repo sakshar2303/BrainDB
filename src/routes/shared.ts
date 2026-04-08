@@ -82,13 +82,13 @@ export function computeRecallMeta(memory: any): {
       const lastValidatedTs = safeParseDateMs(lastValidatedStr);
       const daysSinceValidated = Math.round((now - lastValidatedTs) / 86400000);
       if (daysSinceValidated > 30) {
-        staleWarning = `Seit ${daysSinceValidated} Tagen nicht validiert`;
+        staleWarning = `Not validated for ${daysSinceValidated} days`;
       }
     } else if (ageDays > 30) {
-      staleWarning = `Seit ${ageDays} Tagen nicht validiert`;
+      staleWarning = `Not validated for ${ageDays} days`;
     }
     if (!staleWarning && ageDays > 90 && accessCount < 3) {
-      staleWarning = "Alt und selten genutzt";
+      staleWarning = "Old and rarely accessed";
     }
   }
 
@@ -129,8 +129,8 @@ export function extractUrls(text: string): string[] {
 
 export function extractStatusKeywords(text: string): { positive: string[]; negative: string[] } {
   const lower = text.toLowerCase();
-  const positive = ["working", "running", "active", "deployed", "live", "ok", "done", "fertig", "laeuft", "funktioniert"];
-  const negative = ["broken", "down", "failed", "kaputt", "offline", "nicht erreichbar", "error", "bug", "crashed", "stopped"];
+  const positive = ["working", "running", "active", "deployed", "live", "ok", "done"];
+  const negative = ["broken", "down", "failed", "offline", "unreachable", "error", "bug", "crashed", "stopped"];
   return {
     positive: positive.filter(w => lower.includes(w)),
     negative: negative.filter(w => lower.includes(w)),
@@ -139,7 +139,7 @@ export function extractStatusKeywords(text: string): { positive: string[]; negat
 
 export function extractDecisions(text: string): string[] {
   const decisions: string[] = [];
-  for (const m of text.matchAll(/(?:entschied|decided|wir (?:machen|nutzen|nehmen)|entscheidung:|decision:|we use|we chose)\s*:?\s*(.{5,120})/gi)) {
+  for (const m of text.matchAll(/(?:decided|decision:|we use|we chose)\s*:?\s*(.{5,120})/gi)) {
     decisions.push(m[1].trim().toLowerCase());
   }
   return decisions;
@@ -323,7 +323,7 @@ export function checkContradictions(newMemory: { id: string; type: string; title
         for (const ed of existingDecisions) {
           const topicOverlap = wordOverlap(nd, ed);
           if (topicOverlap > 0.4) {
-            const hasNegation = (text: string) => /\b(nicht|not|kein|never|nie|stop|remove|statt|instead)\b/i.test(text);
+            const hasNegation = (text: string) => /\b(not|never|stop|remove|instead|no longer)\b/i.test(text);
             if (hasNegation(nd) !== hasNegation(ed)) {
               found.push({
                 memory_a_id: id,
@@ -371,7 +371,7 @@ const ENTITY_PATTERNS: { type: string; regex: RegExp; normalize?: (m: string) =>
   { type: "project", regex: /\b(BrainDB|Brain Dashboard)\b/gi },
   { type: "person", regex: /\b(admin)\b/gi },
   { type: "technology", regex: /\b(Docker|Kubernetes|SQLite|PostgreSQL|FastAPI|Streamlit|Whisper|PyAnnote|Ollama|Mistral|Claude|TypeScript|Python|Rust|React|Astro|Node\.js|Hono|Redis|FTS5|WAL)\b/gi },
-  { type: "device", regex: /\b(Unraid|GPU-PC|MacBook|Pi Zero|Pineapple TETRA|Synology|Nautiz X2|Raspberry Pi)\b/gi },
+  { type: "device", regex: /\b(Unraid|GPU server|MacBook|Pi Zero|Pineapple TETRA|Synology|Nautiz X2|Raspberry Pi)\b/gi },
 ];
 
 export function extractEntitiesFromText(text: string): { name: string; type: string; context: string }[] {

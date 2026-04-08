@@ -112,18 +112,18 @@ async function importFromDocmost() {
         body: JSON.stringify({ action: "reindex", batch_size: 50 }),
       });
       const data = await res.json() as any;
-      console.log(`  [embeddings] ${data.indexed ?? "?"} Embeddings aktualisiert`);
+      console.log(`  [embeddings] ${data.indexed ?? "?"} embeddings updated`);
     } catch (e) {
-      console.warn("  [embeddings] Reindex fehlgeschlagen:", e);
+      console.warn("  [embeddings] Reindex failed:", e);
     }
   }
 }
 
 // ═══════════════════════════════════════════════════════════════
-// EXPORT: Check welche BrainDB-Dokus noch nicht in Docmost sind
+// EXPORT: Check which BrainDB docs are not yet in Docmost
 // ═══════════════════════════════════════════════════════════════
 async function checkMissing() {
-  console.log("[check] Fehlende Docmost-Seiten");
+  console.log("[check] Missing Docmost pages");
 
   // Finde BrainDB-Memories die "Dokumentation" oder "Doku" im Titel haben
   const results = await brainRecall("Dokumentation technische Doku", "project", 20);

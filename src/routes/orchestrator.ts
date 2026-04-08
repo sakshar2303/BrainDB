@@ -370,10 +370,10 @@ app.post("/ask", async (c) => {
 
   const systemPrompt = `You are BrainDB, an AI memory system. Answer the question based ONLY on the following context. If the context does not answer the question, say so honestly.
 
-## Kontext
+## Context
 ${context}
 
-## Frage
+## Question
 ${question}
 
 Answer precisely.`;
@@ -572,7 +572,7 @@ app.post("/coordinate/:id/step", async (c) => {
   const nextStep = currentStep + 1;
   if (nextStep >= pipeline.length) {
     stmts.setCoordinationResult.run(content, task.id);
-    sendMatrixNotification(`✅ BrainDB | Coordinator Task erledigt\n━━━━━━━━━━━━━━━━━━━━━━━\n📋 ${task.task}\nPipeline: ${pipeline.join(" → ")}\nAgent: ${agent}`);
+    sendMatrixNotification(`BrainDB | Coordinator task completed\nTask: ${task.task}\nPipeline: ${pipeline.join(" → ")}\nAgent: ${agent}`);
     return c.json({
       action: "completed",
       task_id: task.id,
@@ -626,13 +626,13 @@ app.get("/coordinate", (c) => {
 
 // ─── Prompt Builder ──────────────────────────────────────────────
 const ROLE_TEMPLATES: Record<string, string> = {
-  coordinator: "Du bist der Coordinator. Deine Aufgabe: Tasks verteilen, Ergebnisse synthesisieren, Qualität sicherstellen. Du führst NICHT selbst aus, du orchestrierst.",
-  worker: "Du bist ein Worker-Agent. Führe die zugewiesene Aufgabe aus. Berichte Ergebnisse strukturiert zurück. Spawne keine Sub-Agents.",
-  monitor: "Du bist der Security/Quality Monitor. Prüfe Ergebnisse auf Korrektheit, Sicherheit und Vollständigkeit. Antworte mit PASS oder FAIL + Begründung.",
-  explorer: "Du bist ein Explorer-Agent. Durchsuche Code, Daten und Dokumentation. Du darfst NUR lesen, NICHT schreiben. Berichte Findings strukturiert.",
+  coordinator: "You are the Coordinator. Your job: distribute tasks, synthesize results, ensure quality. You do NOT execute yourself, you orchestrate.",
+  worker: "You are a Worker agent. Execute the assigned task. Report results back in a structured way. Do not spawn sub-agents.",
+  monitor: "You are the Security/Quality Monitor. Check results for correctness, security, and completeness. Respond with PASS or FAIL + reasoning.",
+  explorer: "You are an Explorer agent. Search code, data, and documentation. You may ONLY read, NOT write. Report findings in a structured way.",
 };
 
-const BASE_RULES = "Antworte auf Deutsch. Technische Begriffe dürfen Englisch bleiben.\nRead before write — Status prüfen bevor etwas geändert wird.\nDestruktive Aktionen ankündigen — Löschen, Neustarts bestätigen lassen.\nKeine Secrets in Logs — Tokens/Passwörter immer [REDACTED].";
+const BASE_RULES = "Read before write — check status before making changes.\nAnnounce destructive actions — confirm deletions, restarts.\nNo secrets in logs — tokens/passwords always [REDACTED].";
 
 app.post("/prompt-build", async (c) => {
   const body = await c.req.json();
@@ -679,7 +679,7 @@ app.post("/prompt-build", async (c) => {
           usedChars += slice.length;
           sourcesUsed++;
         }
-        promptParts.push(`# Projekt-Kontext: ${project}\n${projectParts.join("\n\n")}`);
+        promptParts.push(`# Project Context: ${project}\n${projectParts.join("\n\n")}`);
       }
     } catch { /* ignore */ }
   }
@@ -732,10 +732,10 @@ app.post("/prompt-build", async (c) => {
 
 // ─── Smart Agent Routing ─────────────────────────────────────────
 const ROLE_KEYWORDS: Record<string, string[]> = {
-  explorer: ['analysiere', 'finde', 'suche', 'prüfe', 'untersuche', 'recherchiere', 'scan', 'explore', 'check', 'list', 'zeige', 'lies'],
-  worker: ['baue', 'erstelle', 'implementiere', 'fixe', 'ändere', 'update', 'deploy', 'schreibe', 'build', 'create', 'fix', 'refactor', 'migrate'],
-  monitor: ['überwache', 'prüfe sicherheit', 'review', 'audit', 'validiere', 'teste', 'verify', 'security', 'pentest', 'härte'],
-  coordinator: ['plane', 'organisiere', 'koordiniere', 'verteile', 'orchestriere', 'strategie', 'konzept', 'plan', 'roadmap', 'priorisiere'],
+  explorer: ['analyze', 'find', 'search', 'check', 'investigate', 'research', 'scan', 'explore', 'list', 'show', 'read'],
+  worker: ['build', 'create', 'implement', 'fix', 'change', 'update', 'deploy', 'write', 'refactor', 'migrate'],
+  monitor: ['monitor', 'check security', 'review', 'audit', 'validate', 'test', 'verify', 'security', 'pentest', 'harden'],
+  coordinator: ['plan', 'organize', 'coordinate', 'distribute', 'orchestrate', 'strategy', 'concept', 'roadmap', 'prioritize'],
 };
 
 app.post("/route", async (c) => {
@@ -773,8 +773,8 @@ app.post("/route", async (c) => {
 
   const matchedKws = ROLE_KEYWORDS[recommendedRole]?.filter(kw => task.includes(kw)) || [];
   const reason = matchedKws.length > 0
-    ? `Task enthält '${matchedKws.join("', '")}' → ${recommendedRole === 'explorer' ? 'Exploration' : recommendedRole === 'worker' ? 'Umsetzungs' : recommendedRole === 'monitor' ? 'Monitoring' : 'Koordinations'}-Aufgabe`
-    : `Kein spezifisches Keyword erkannt → Default: worker`;
+    ? `Task contains '${matchedKws.join("', '")}' → ${recommendedRole === 'explorer' ? 'exploration' : recommendedRole === 'worker' ? 'implementation' : recommendedRole === 'monitor' ? 'monitoring' : 'coordination'} task`
+    : `No specific keyword detected → default: worker`;
 
   let suggestedPrompt: string | null = null;
   try {

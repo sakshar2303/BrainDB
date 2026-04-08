@@ -1253,10 +1253,10 @@ server.tool(
 // ─── braindb_route ──────────────────────────────────────────────
 server.tool(
   "braindb_route",
-  "Smart Agent Routing: Empfiehlt basierend auf einer Aufgabenbeschreibung den besten Agent-Typ (explorer/worker/monitor/coordinator). Keyword-basiert, kein LLM noetig.",
+  "Smart Agent Routing: Recommends the best agent type (explorer/worker/monitor/coordinator) based on a task description. Keyword-based, no LLM needed.",
   {
-    task: z.string().describe("Aufgabenbeschreibung (z.B. 'Analysiere die IRM-SaaS UI und finde Bugs')"),
-    context: z.string().optional().describe("Optionaler Projekt-Kontext (z.B. 'irm-saas')"),
+    task: z.string().describe("Task description (e.g. 'Analyze the IRM-SaaS UI and find bugs')"),
+    context: z.string().optional().describe("Optional project context (e.g. 'irm-saas')"),
   },
   async ({ task, context }) => {
     const data = await api("/route", { task, context });
