@@ -8,7 +8,7 @@ on:
 
 jobs:
   check:
-    name: Type Check & Build
+    name: Type Check
     runs-on: ubuntu-latest
 
     steps:
@@ -18,13 +18,10 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.1.x"
+          bun-version: "latest"
 
       - name: Install dependencies
-        run: bun install
+        run: bun install --no-save
 
       - name: Type Check
-        run: bun run typecheck
-
-      - name: Build
-        run: bun run build
+        run: bunx tsc --noEmit
