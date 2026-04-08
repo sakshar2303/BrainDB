@@ -6,6 +6,7 @@
 <p align="center"><strong>Local-first AI Memory & Multi-Agent Orchestrator</strong></p>
 
 <p align="center">
+  <a href="https://github.com/beckfexx/BrainDB/actions/workflows/ci.yml"><img src="https://github.com/beckfexx/BrainDB/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg" alt="License"></a>
   <a href="https://bun.sh"><img src="https://img.shields.io/badge/Built%20with-Bun-f9f1e1.svg" alt="Bun"></a>
   <img src="https://img.shields.io/badge/Memories-4300%2B-orange.svg" alt="Memories">
