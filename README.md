@@ -1,11 +1,19 @@
-# BrainDB
+<p align="center">
+  <img src="assets/braindb-hero.png" alt="BrainDB" width="600">
+</p>
 
-**Local-first AI Memory & Multi-Agent Orchestrator**
+<h1 align="center">BrainDB</h1>
+<p align="center"><strong>Local-first AI Memory & Multi-Agent Orchestrator</strong></p>
 
-[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
-[![Built with Bun](https://img.shields.io/badge/Built%20with-Bun-f9f1e1.svg)](https://bun.sh)
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg" alt="License"></a>
+  <a href="https://bun.sh"><img src="https://img.shields.io/badge/Built%20with-Bun-f9f1e1.svg" alt="Bun"></a>
+  <img src="https://img.shields.io/badge/Memories-4300%2B-orange.svg" alt="Memories">
+  <img src="https://img.shields.io/badge/MCP%20Tools-51-green.svg" alt="MCP Tools">
+  <img src="https://img.shields.io/badge/API%20Endpoints-110-purple.svg" alt="API">
+</p>
 
-BrainDB is a persistent memory system for AI agents. It provides structured knowledge storage, full-text search, contradiction detection, multi-agent coordination, and a nightly self-learning pipeline -- all backed by a single SQLite database.
+BrainDB is a persistent memory system for AI agents. It provides structured knowledge storage, hybrid search (FTS5 + embeddings), contradiction detection, multi-agent coordination, and a nightly self-learning pipeline -- all backed by a single SQLite database.
 
 An open-source project.
 

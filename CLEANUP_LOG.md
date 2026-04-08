@@ -202,3 +202,13 @@ Legacy-Agenten in `src/agents/legacy/` sind bewusst archiviert und enthalten Ref
 - `bunx tsc --noEmit`: 0 errors in modified files (db.ts, routes/memory.ts)
 
 ---
+
+## Runde 2 — 2026-04-07
+
+### OpenAPI Specification (DONE)
+- Created `docs/openapi.yaml` — OpenAPI 3.0.3 spec for the full BrainDB API
+- Covers ~80 endpoints across 7 tag groups: Memory, Search, Agents, Graph, Orchestrator, System, Inception
+- Reusable `$ref` schemas: Memory, MemoryType, RelationType, Agent, Claim, Handover, Entity
+- Auth: Bearer token (optional) + X-Webhook-Secret for webhooks
+- Server: `http://localhost:3197`
+- All route files analyzed: memory.ts, search.ts, agents.ts, graph.ts, orchestrator.ts, system.ts, inception.ts

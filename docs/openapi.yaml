@@ -1,0 +1,2201 @@
+openapi: "3.0.3"
+info:
+  title: BrainDB API
+  description: >
+    Multi-agent memory coordination system — the shared nervous system for AI agents.
+    BrainDB provides persistent memory, knowledge graph, agent coordination,
+    contradiction detection, and semantic search for AI agent ensembles.
+  version: "2.4.0"
+  license:
+    name: AGPL-3.0
+    url: https://www.gnu.org/licenses/agpl-3.0.html
+
+servers:
+  - url: http://localhost:3197
+    description: Local development server
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Memory
+    description: CRUD for memories — remember, recall, forget, decide, context
+  - name: Search
+    description: FTS5, semantic search, embeddings, hybrid search
+  - name: Agents
+    description: Agent registry, heartbeats, signals, claims, handovers, inbox
+  - name: Graph
+    description: Knowledge graph, entities, relations, contradictions, webhooks
+  - name: Orchestrator
+    description: Task queue, code reviews, coordinator, prompt builder, routing, validation
+  - name: System
+    description: Health, stats, backup, restore, GPU, capabilities
+  - name: Inception
+    description: Dream consolidation, decay, inception knowledge validation
+
+paths:
+  # ═══════════════════════════════════════════════════════════════════
+  # Memory
+  # ═══════════════════════════════════════════════════════════════════
+  /remember:
+    post:
+      tags: [Memory]
+      summary: Create or update a memory (dedup, contradiction check, entity extraction)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, title, content]
+              properties:
+                type: { $ref: "#/components/schemas/MemoryType" }
+                title: { type: string }
+                content: { type: string }
+                tags: { type: array, items: { type: string }, maxItems: 20 }
+                importance: { type: integer, minimum: 1, maximum: 5, default: 3 }
+                source: { type: string, nullable: true }
+                agent: { type: string, default: unknown }
+                confidence: { type: number, minimum: 0, maximum: 1, default: 1.0 }
+                supersedes: { oneOf: [{ type: string }, { type: array, items: { type: string } }] }
+      responses:
+        "200":
+          description: Memory created, updated, or superseded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  action: { type: string, enum: [created, updated, superseded] }
+                  title: { type: string }
+                  type: { $ref: "#/components/schemas/MemoryType" }
+                  contradiction_count: { type: integer }
+                  graph_entities: { type: integer }
+
+  /recall:
+    get:
+      tags: [Memory]
+      summary: FTS5 search with relevance ranking
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+        - name: type
+          in: query
+          schema: { $ref: "#/components/schemas/MemoryType" }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10, maximum: 100 }
+      responses:
+        "200":
+          description: Search results with handover matches
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results: { type: array, items: { $ref: "#/components/schemas/Memory" } }
+                  handovers: { type: array, items: { $ref: "#/components/schemas/Handover" } }
+                  total: { type: integer }
+                  query: { type: string }
+    post:
+      tags: [Memory]
+      summary: FTS5 search (POST variant)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { type: string }
+                type: { $ref: "#/components/schemas/MemoryType" }
+                limit: { type: integer, default: 10 }
+      responses:
+        "200":
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results: { type: array, items: { $ref: "#/components/schemas/Memory" } }
+                  total: { type: integer }
+
+  /forget:
+    post:
+      tags: [Memory]
+      summary: Soft-delete (archive) or hard-delete a memory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string }
+                hard: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Memory archived or deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  action: { type: string, enum: [archived, deleted] }
+                  id: { type: string }
+                  title: { type: string }
+
+  /decide:
+    post:
+      tags: [Memory]
+      summary: Create a decision that supersedes old memories
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, content]
+              properties:
+                title: { type: string }
+                content: { type: string }
+                supersedes: { type: array, items: { type: string } }
+                tags: { type: array, items: { type: string } }
+                importance: { type: integer, default: 5 }
+                agent: { type: string }
+      responses:
+        "200":
+          description: Decision created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  action: { type: string }
+                  decision: { type: boolean }
+
+  /context:
+    get:
+      tags: [Memory]
+      summary: Session context (project, feedback, issues, stats)
+      parameters:
+        - name: project
+          in: query
+          schema: { type: string }
+        - name: recent_hours
+          in: query
+          schema: { type: integer, default: 48 }
+      responses:
+        "200":
+          description: Context sections
+    post:
+      tags: [Memory]
+      summary: Session context (POST variant)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                project: { type: string }
+                recent_hours: { type: integer }
+      responses:
+        "200":
+          description: Context sections
+
+  /memories:
+    get:
+      tags: [Memory]
+      summary: List memories with pagination and type filter
+      parameters:
+        - name: type
+          in: query
+          schema: { $ref: "#/components/schemas/MemoryType" }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50, maximum: 200 }
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+      responses:
+        "200":
+          description: Paginated memory list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results: { type: array, items: { $ref: "#/components/schemas/Memory" } }
+                  total: { type: integer }
+                  limit: { type: integer }
+                  offset: { type: integer }
+
+  /memories/{id}:
+    get:
+      tags: [Memory]
+      summary: Get single memory with relations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Memory with relations
+        "404":
+          description: Not found
+    patch:
+      tags: [Memory]
+      summary: Patch memory fields (importance, tags, type)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                importance: { type: integer, minimum: 1, maximum: 5 }
+                tags: { type: array, items: { type: string } }
+                type: { $ref: "#/components/schemas/MemoryType" }
+      responses:
+        "200":
+          description: Patched memory
+
+  /learn:
+    post:
+      tags: [Memory]
+      summary: Auto-extract facts (ports, URLs, decisions, bugs, credentials) from text
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string }
+                source: { type: string }
+                agent: { type: string }
+      responses:
+        "200":
+          description: Extracted and stored facts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  extracted: { type: integer }
+                  stored: { type: integer }
+                  facts: { type: array, items: { type: object } }
+
+  /smart-context:
+    get:
+      tags: [Memory]
+      summary: Git/CWD-aware context loading with 3-layer memory
+      parameters:
+        - name: cwd
+          in: query
+          schema: { type: string }
+        - name: git_branch
+          in: query
+          schema: { type: string }
+        - name: layer
+          in: query
+          schema: { type: string, enum: [index, full], default: index }
+      responses:
+        "200":
+          description: Context with inferred project, agents, claims, handovers
+    post:
+      tags: [Memory]
+      summary: Git/CWD-aware context loading (POST variant)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cwd: { type: string }
+                git_branch: { type: string }
+                layer: { type: string, enum: [index, full] }
+      responses:
+        "200":
+          description: Context sections
+
+  /export:
+    get:
+      tags: [Memory]
+      summary: Export all memories as JSON
+      parameters:
+        - name: type
+          in: query
+          schema: { $ref: "#/components/schemas/MemoryType" }
+      responses:
+        "200":
+          description: All memories
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  memories: { type: array, items: { $ref: "#/components/schemas/Memory" } }
+                  total: { type: integer }
+
+  /signals:
+    get:
+      tags: [Memory]
+      summary: List agent signals (type=note with signal prefix)
+      parameters:
+        - name: thread
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 200 }
+      responses:
+        "200":
+          description: Signal list
+
+  /validate:
+    post:
+      tags: [Memory]
+      summary: Manually set validation status for a memory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, status]
+              properties:
+                id: { type: string }
+                status: { type: string, enum: [unchecked, valid, outdated, incorrect] }
+      responses:
+        "200":
+          description: Validation updated
+
+  /invalidate:
+    post:
+      tags: [Memory]
+      summary: Invalidate a fact (set valid_to, optionally link successor)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string }
+                successor_id: { type: string }
+                agent: { type: string }
+      responses:
+        "200":
+          description: Fact invalidated
+
+  /confirm:
+    post:
+      tags: [Memory]
+      summary: Confirm fact is still valid (refresh freshness to 1.0)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string }
+                agent: { type: string }
+      responses:
+        "200":
+          description: Fact confirmed
+
+  /history:
+    get:
+      tags: [Memory]
+      summary: Fact version history
+      parameters:
+        - name: title
+          in: query
+          required: true
+          schema: { type: string }
+        - name: type
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Version history with current version identified
+
+  /unvalidated:
+    get:
+      tags: [Memory]
+      summary: List unvalidated memories
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50 }
+      responses:
+        "200":
+          description: Unvalidated memories
+
+  /index:
+    get:
+      tags: [Memory]
+      summary: Memory index (Layer 1 direct access)
+      parameters:
+        - name: type
+          in: query
+          schema: { $ref: "#/components/schemas/MemoryType" }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 100, maximum: 500 }
+      responses:
+        "200":
+          description: Index entries
+
+  /deep-search:
+    post:
+      tags: [Memory]
+      summary: Deep search in raw layer (FTS5 on raw content)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { type: string }
+                limit: { type: integer, default: 20 }
+                type: { $ref: "#/components/schemas/MemoryType" }
+      responses:
+        "200":
+          description: Raw layer search results
+
+  /stop-thread:
+    post:
+      tags: [Memory]
+      summary: Send STOP signal to an agent thread
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                thread: { type: string, default: ops-main }
+      responses:
+        "200":
+          description: Stop signal sent
+
+  # ═══════════════════════════════════════════════════════════════════
+  # Search
+  # ═══════════════════════════════════════════════════════════════════
+  /semantic-search:
+    post:
+      tags: [Search]
+      summary: Semantic search using Ollama embeddings with cosine similarity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { type: string }
+                limit: { type: integer, default: 10, maximum: 50 }
+      responses:
+        "200":
+          description: Semantically ranked results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      allOf:
+                        - { $ref: "#/components/schemas/Memory" }
+                        - type: object
+                          properties:
+                            semantic_score: { type: number }
+                  method: { type: string, enum: [semantic] }
+                  cache: { type: object, properties: { total: { type: integer }, newly_cached: { type: integer } } }
+        "503":
+          description: Ollama unavailable
+
+  /hybrid-search:
+    get:
+      tags: [Search]
+      summary: Hybrid search — FTS5 + semantic + RRF fusion
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10, maximum: 50 }
+      responses:
+        "200":
+          description: Fused results from FTS5, semantic, and handover search
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results: { type: array, items: { type: object } }
+                  method: { type: string, enum: [hybrid, fts-only] }
+                  fts_count: { type: integer }
+                  semantic_count: { type: integer }
+                  handover_count: { type: integer }
+    post:
+      tags: [Search]
+      summary: Hybrid search (POST variant)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { type: string }
+                limit: { type: integer, default: 10 }
+      responses:
+        "200":
+          description: Fused results
+
+  /embeddings/reindex:
+    post:
+      tags: [Search]
+      summary: Batch-index uncached memories into embedding cache
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                batch_size: { type: integer, default: 50, maximum: 200 }
+      responses:
+        "200":
+          description: Indexing result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  action: { type: string, enum: [indexed, up_to_date] }
+                  newly_indexed: { type: integer }
+        "503":
+          description: Ollama unavailable
+
+  /embeddings/stats:
+    get:
+      tags: [Search]
+      summary: Embedding cache coverage statistics
+      responses:
+        "200":
+          description: Coverage stats
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  models: { type: array, items: { type: object } }
+                  indexable_memories: { type: integer }
+                  coverage: { type: string }
+
+  # ═══════════════════════════════════════════════════════════════════
+  # Agents
+  # ═══════════════════════════════════════════════════════════════════
+  /claim:
+    post:
+      tags: [Agents]
+      summary: Create advisory file/scope lock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [owner, scope]
+              properties:
+                owner: { type: string, description: Agent ID }
+                scope: { type: string, description: "e.g. file:/src/api.ts" }
+                scope_type: { type: string, enum: [file, dir, project], default: file }
+                ttl: { type: string, default: "+30 minutes" }
+                meta: { type: object }
+      responses:
+        "200":
+          description: Claim created
+        "409":
+          description: Scope already claimed by another agent
+    delete:
+      tags: [Agents]
+      summary: Release a claim (single scope or all for owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [owner]
+              properties:
+                owner: { type: string }
+                scope: { type: string, description: "Omit to release all claims for owner" }
+      responses:
+        "200":
+          description: Claim released
+
+  /claims:
+    get:
+      tags: [Agents]
+      summary: List active claims or check specific scope
+      parameters:
+        - name: scope
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Active claims
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  claims: { type: array, items: { $ref: "#/components/schemas/Claim" } }
+                  total: { type: integer }
+
+  /agent/heartbeat:
+    post:
+      tags: [Agents]
+      summary: Register or update agent presence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [agent_id]
+              properties:
+                agent_id: { type: string }
+                agent_type: { type: string, default: unknown }
+                cwd: { type: string }
+                current_task: { type: string }
+                state: { type: string }
+      responses:
+        "200":
+          description: Heartbeat acknowledged
+
+  /agents:
+    get:
+      tags: [Agents]
+      summary: List active agents (or all with ?status=all)
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [active, all] }
+      responses:
+        "200":
+          description: Agent list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  agents: { type: array, items: { $ref: "#/components/schemas/Agent" } }
+                  total: { type: integer }
+
+  /agents/{id}:
+    delete:
+      tags: [Agents]
+      summary: Delete agent registration
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Agent deleted
+        "404":
+          description: Agent not found
+
+  /inbox:
+    get:
+      tags: [Agents]
+      summary: Server-side signal filtering for an agent
+      parameters:
+        - name: agent
+          in: query
+          required: true
+          schema: { type: string }
+        - name: since
+          in: query
+          schema: { type: string, format: date-time }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50, maximum: 200 }
+      responses:
+        "200":
+          description: Signals to/from agent
+
+  /handover:
+    post:
+      tags: [Agents]
+      summary: Create session handover between agents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from_agent, project, summary]
+              properties:
+                from_agent: { type: string }
+                to_agent: { type: string, nullable: true }
+                project: { type: string }
+                summary: { type: string }
+                next_steps: { type: array, items: { type: string } }
+                blockers: { type: array, items: { type: string } }
+                files_touched: { type: array, items: { type: string } }
+                ttl: { type: string, default: "+7 days" }
+      responses:
+        "200":
+          description: Handover created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  action: { type: string }
+                  handover: { $ref: "#/components/schemas/Handover" }
+
+  /handovers:
+    get:
+      tags: [Agents]
+      summary: List open handovers (optionally filtered by agent)
+      parameters:
+        - name: agent
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Open handovers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  handovers: { type: array, items: { $ref: "#/components/schemas/Handover" } }
+                  total: { type: integer }
+
+  /handover/{id}:
+    get:
+      tags: [Agents]
+      summary: Get single handover
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Handover details
+        "404":
+          description: Not found
+
+  /handover/{id}/accept:
+    post:
+      tags: [Agents]
+      summary: Accept a handover
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [agent]
+              properties:
+                agent: { type: string }
+      responses:
+        "200":
+          description: Handover accepted
+        "409":
+          description: Already accepted/expired
+
+  # ═══════════════════════════════════════════════════════════════════
+  # Graph
+  # ═══════════════════════════════════════════════════════════════════
+  /link:
+    post:
+      tags: [Graph]
+      summary: Create knowledge graph edge between memories
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from_id, to_id, relation]
+              properties:
+                from_id: { type: string }
+                to_id: { type: string }
+                relation: { $ref: "#/components/schemas/RelationType" }
+      responses:
+        "200":
+          description: Link created
+    delete:
+      tags: [Graph]
+      summary: Remove knowledge graph edge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from_id, to_id, relation]
+              properties:
+                from_id: { type: string }
+                to_id: { type: string }
+                relation: { $ref: "#/components/schemas/RelationType" }
+      responses:
+        "200":
+          description: Link removed
+
+  /graph:
+    get:
+      tags: [Graph]
+      summary: Entity knowledge graph (nodes, edges, stats — Cytoscape/D3 format)
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 500, maximum: 2000 }
+        - name: type
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Graph data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nodes: { type: array, items: { type: object, properties: { id: { type: string }, label: { type: string }, type: { type: string }, mentions: { type: integer } } } }
+                  edges: { type: array, items: { type: object, properties: { source: { type: string }, target: { type: string }, label: { type: string }, weight: { type: number } } } }
+                  stats: { type: object }
+
+  /graph/entity/{id}:
+    get:
+      tags: [Graph]
+      summary: Entity with all relations and mentions
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Entity details with relations and mentions
+        "404":
+          description: Entity not found
+
+  /graph/search:
+    get:
+      tags: [Graph]
+      summary: Search entities by name
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        "200":
+          description: Matching entities
+
+  /graph/neighbors/{id}:
+    get:
+      tags: [Graph]
+      summary: All connected entities (1 hop)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Neighbor entities
+
+  /graph/extract:
+    post:
+      tags: [Graph]
+      summary: Backfill entity extraction over all memories
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                batch_size: { type: integer, default: 100, maximum: 500 }
+      responses:
+        "200":
+          description: Extraction stats
+
+  /graph/memory:
+    get:
+      tags: [Graph]
+      summary: Legacy memory-level relation graph
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 200, maximum: 1000 }
+      responses:
+        "200":
+          description: Memory relation edges
+
+  /graph/memory/{id}:
+    get:
+      tags: [Graph]
+      summary: "Legacy: relations for one memory"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Memory with outgoing/incoming relations
+
+  /graph/dedup/preview:
+    get:
+      tags: [Graph]
+      summary: Preview entity duplicates that would be merged (dry-run)
+      responses:
+        "200":
+          description: Duplicate groups
+
+  /graph/dedup:
+    post:
+      tags: [Graph]
+      summary: Merge duplicate entities (case-insensitive name match)
+      responses:
+        "200":
+          description: Merge results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  merged: { type: integer }
+                  before: { type: integer }
+                  after: { type: integer }
+
+  /entities:
+    get:
+      tags: [Graph]
+      summary: List or search entities
+      parameters:
+        - name: type
+          in: query
+          schema: { type: string }
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50, maximum: 100 }
+      responses:
+        "200":
+          description: Entity list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entities: { type: array, items: { $ref: "#/components/schemas/Entity" } }
+                  total: { type: integer }
+    post:
+      tags: [Graph]
+      summary: Create or update an entity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, type]
+              properties:
+                name: { type: string }
+                type: { type: string }
+                aliases: { type: array, items: { type: string } }
+                profile: { type: object }
+      responses:
+        "200":
+          description: Entity created or updated
+
+  /entities/{id}:
+    get:
+      tags: [Graph]
+      summary: Entity profile with mentions
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Entity details
+        "404":
+          description: Not found
+
+  /entities/{id}/link:
+    post:
+      tags: [Graph]
+      summary: Link entity to a memory
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [memory_id]
+              properties:
+                memory_id: { type: string }
+                context: { type: string, maxLength: 200 }
+      responses:
+        "200":
+          description: Entity linked to memory
+
+  /entities/extract:
+    post:
+      tags: [Graph]
+      summary: Auto-extract entities from text (pattern-based NER)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string }
+                memory_id: { type: string }
+      responses:
+        "200":
+          description: Extracted entities
+
+  /contradictions:
+    get:
+      tags: [Graph]
+      summary: List contradictions (open or all)
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, all], default: open }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50 }
+      responses:
+        "200":
+          description: Contradictions with stats
+
+  /contradictions/{id}/resolve:
+    post:
+      tags: [Graph]
+      summary: Resolve a contradiction (optionally pick winner)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                agent: { type: string }
+                winner_id: { type: string }
+      responses:
+        "200":
+          description: Contradiction resolved
+
+  /contradictions/{id}/dismiss:
+    post:
+      tags: [Graph]
+      summary: Dismiss a false-positive contradiction
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                agent: { type: string }
+      responses:
+        "200":
+          description: Contradiction dismissed
+
+  /contradictions/check:
+    post:
+      tags: [Graph]
+      summary: Manual contradiction check on a memory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string }
+      responses:
+        "200":
+          description: Check results
+
+  /contradictions/verify:
+    post:
+      tags: [Graph]
+      summary: LLM-verify a single contradiction (Mistral or Ollama)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string }
+                agent: { type: string }
+      responses:
+        "200":
+          description: LLM verdict with auto-action
+        "503":
+          description: No LLM available
+
+  /contradictions/verify-all:
+    post:
+      tags: [Graph]
+      summary: Batch-verify open contradictions (max 10 per call)
+      responses:
+        "200":
+          description: Batch verification results
+
+  /webhook/{source}:
+    post:
+      tags: [Graph]
+      summary: Receive external events (git, grafana, generic) as memories
+      parameters:
+        - name: source
+          in: path
+          required: true
+          schema: { type: string, enum: [git, grafana, generic] }
+      security:
+        - WebhookSecret: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: Webhook processed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string }
+                  source: { type: string }
+                  memory_id: { type: string, nullable: true }
+        "401":
+          description: Invalid webhook secret
+
+  /webhooks:
+    get:
+      tags: [Graph]
+      summary: List recent webhook logs
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50 }
+      responses:
+        "200":
+          description: Webhook log entries
+
+  # ═══════════════════════════════════════════════════════════════════
+  # Orchestrator
+  # ═══════════════════════════════════════════════════════════════════
+  /tasks/enqueue:
+    post:
+      tags: [Orchestrator]
+      summary: Add task to the multi-builder queue
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, description]
+              properties:
+                title: { type: string }
+                description: { type: string }
+                scope: { type: array, items: { type: string } }
+                priority: { type: string, enum: [critical, high, medium, low], default: medium }
+                created_by: { type: string }
+      responses:
+        "200":
+          description: Task enqueued
+
+  /tasks/claim:
+    post:
+      tags: [Orchestrator]
+      summary: Claim a task for an agent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [task_id, agent]
+              properties:
+                task_id: { type: string }
+                agent: { type: string }
+                branch: { type: string }
+      responses:
+        "200":
+          description: Task claimed
+
+  /tasks/start:
+    post:
+      tags: [Orchestrator]
+      summary: Mark task as started
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [task_id, agent]
+              properties:
+                task_id: { type: string }
+                agent: { type: string }
+      responses:
+        "200":
+          description: Task started
+
+  /tasks/review:
+    post:
+      tags: [Orchestrator]
+      summary: Submit task for review
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [task_id, agent]
+              properties:
+                task_id: { type: string }
+                agent: { type: string }
+      responses:
+        "200":
+          description: Task submitted for review
+
+  /tasks/complete:
+    post:
+      tags: [Orchestrator]
+      summary: Mark task as completed
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [task_id, agent]
+              properties:
+                task_id: { type: string }
+                agent: { type: string }
+      responses:
+        "200":
+          description: Task completed
+
+  /tasks/fail:
+    post:
+      tags: [Orchestrator]
+      summary: Mark task as failed
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [task_id]
+              properties:
+                task_id: { type: string }
+                reason: { type: string }
+      responses:
+        "200":
+          description: Task failed
+
+  /tasks/return:
+    post:
+      tags: [Orchestrator]
+      summary: Return task to queue for rework
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [task_id]
+              properties:
+                task_id: { type: string }
+                comment: { type: string }
+      responses:
+        "200":
+          description: Task returned to queue
+
+  /tasks:
+    get:
+      tags: [Orchestrator]
+      summary: List tasks (optionally by status)
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        "200":
+          description: Task list
+
+  /tasks/{id}:
+    get:
+      tags: [Orchestrator]
+      summary: Get single task
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Task details
+        "404":
+          description: Not found
+
+  /api/review/session:
+    post:
+      tags: [Orchestrator]
+      summary: Create code review session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [project]
+              properties:
+                project: { type: string }
+                description: { type: string }
+                diff_summary: { type: string }
+                files: { type: array, items: { type: string } }
+                agents: { type: array, items: { type: string } }
+      responses:
+        "200":
+          description: Review session created
+
+  /api/review/sessions:
+    get:
+      tags: [Orchestrator]
+      summary: List review sessions
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        "200":
+          description: Session list
+
+  /api/review/session/{id}:
+    get:
+      tags: [Orchestrator]
+      summary: Get review session with findings
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Session with findings
+
+  /api/review/finding:
+    post:
+      tags: [Orchestrator]
+      summary: Add a finding to a review session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_id, agent, severity, category, title, description]
+              properties:
+                session_id: { type: string }
+                agent: { type: string }
+                severity: { type: string }
+                category: { type: string }
+                file_path: { type: string }
+                line_number: { type: integer }
+                title: { type: string }
+                description: { type: string }
+                fix_suggestion: { type: string }
+      responses:
+        "200":
+          description: Finding created
+
+  /api/review/finding/{id}:
+    put:
+      tags: [Orchestrator]
+      summary: Decide on a finding (accept/reject/fix/duplicate)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [accepted, rejected, fixed, duplicate] }
+                decided_by: { type: string }
+      responses:
+        "200":
+          description: Finding decided
+
+  /api/review/stats:
+    get:
+      tags: [Orchestrator]
+      summary: Review statistics by agent
+      responses:
+        "200":
+          description: Agent review stats
+
+  /api/context/{project}:
+    get:
+      tags: [Orchestrator]
+      summary: Get agent context prompts for a project
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema: { type: string }
+        - name: agent
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Context entries
+    delete:
+      tags: [Orchestrator]
+      summary: Delete a context entry
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Context deleted
+
+  /api/context:
+    post:
+      tags: [Orchestrator]
+      summary: Create agent context prompt entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [project, agent, title, content]
+              properties:
+                project: { type: string }
+                agent: { type: string }
+                title: { type: string }
+                content: { type: string }
+                importance: { type: integer, default: 3 }
+      responses:
+        "201":
+          description: Context created
+
+  /compact:
+    post:
+      tags: [Orchestrator]
+      summary: Pack relevant memories into a token budget (Context Budget API)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { type: string }
+                max_tokens: { type: integer, default: 4000, maximum: 100000 }
+                min_importance: { type: integer, default: 1 }
+                types: { type: array, items: { $ref: "#/components/schemas/MemoryType" } }
+      responses:
+        "200":
+          description: Packed context
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  context: { type: string }
+                  used_tokens: { type: integer }
+                  sources: { type: array, items: { type: object } }
+                  truncated: { type: boolean }
+
+  /ask:
+    post:
+      tags: [Orchestrator]
+      summary: RAG pipeline — ask a question, BrainDB finds context and answers via LLM
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question: { type: string }
+                max_context: { type: integer, default: 3000 }
+                model: { type: string }
+      responses:
+        "200":
+          description: Answer with sources
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  answer: { type: string }
+                  sources: { type: array, items: { type: object } }
+                  model: { type: string }
+                  tokens_used: { type: integer }
+                  duration_ms: { type: integer }
+        "503":
+          description: LLM unreachable/timeout
+
+  /coordinate:
+    post:
+      tags: [Orchestrator]
+      summary: Create multi-step coordination task with pipeline
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [task]
+              properties:
+                task: { type: string }
+                pipeline: { type: array, items: { type: string }, default: [research, synthesis, verify] }
+                context_budget: { type: integer, default: 4000 }
+      responses:
+        "200":
+          description: Coordination task created
+    get:
+      tags: [Orchestrator]
+      summary: List coordination tasks
+      parameters:
+        - name: active
+          in: query
+          schema: { type: string, default: "true" }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        "200":
+          description: Task list
+
+  /coordinate/{id}:
+    get:
+      tags: [Orchestrator]
+      summary: Get coordination task status with scratchpad
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Task with pipeline progress and scratchpad
+
+  /coordinate/{id}/step:
+    post:
+      tags: [Orchestrator]
+      summary: Submit agent step result (advances pipeline)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                agent: { type: string }
+                content: { type: string }
+      responses:
+        "200":
+          description: Step completed or task done
+
+  /coordinate/{id}/fail:
+    post:
+      tags: [Orchestrator]
+      summary: Mark coordination task as failed
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string }
+      responses:
+        "200":
+          description: Task marked failed
+
+  /prompt-build:
+    post:
+      tags: [Orchestrator]
+      summary: Build modular system prompts from BrainDB data
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { type: string, enum: [coordinator, worker, monitor, explorer] }
+                project: { type: string }
+                context_budget: { type: integer, default: 3000 }
+                include_feedback: { type: boolean, default: true }
+                include_issues: { type: boolean, default: true }
+      responses:
+        "200":
+          description: Generated system prompt
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  system_prompt: { type: string }
+                  token_count: { type: integer }
+                  sources_used: { type: integer }
+
+  /route:
+    post:
+      tags: [Orchestrator]
+      summary: Smart agent routing — classify task and suggest role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [task]
+              properties:
+                task: { type: string }
+                context: { type: string }
+      responses:
+        "200":
+          description: Recommended role and prompt
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recommended_role: { type: string }
+                  confidence: { type: number }
+                  reason: { type: string }
+                  alternative: { type: string }
+                  suggested_prompt: { type: string, nullable: true }
+
+  /validate/auto:
+    post:
+      tags: [Orchestrator]
+      summary: Auto-validate memories with URLs (HEAD requests, max 50/run)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                limit: { type: integer, default: 50, maximum: 100 }
+      responses:
+        "200":
+          description: Validation stats
+
+  /validate/stats:
+    get:
+      tags: [Orchestrator]
+      summary: Validation statistics (valid/outdated/incorrect/unchecked)
+      responses:
+        "200":
+          description: Validation counts
+
+  # ═══════════════════════════════════════════════════════════════════
+  # System
+  # ═══════════════════════════════════════════════════════════════════
+  /health:
+    get:
+      tags: [System]
+      summary: Health check with memory count and version
+      security: []
+      responses:
+        "200":
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [ok, error] }
+                  memories: { type: integer }
+                  version: { type: string }
+
+  /health/agents:
+    get:
+      tags: [System]
+      summary: Agent health monitor (auto-creates issues for down agents)
+      responses:
+        "200":
+          description: Agent health status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [healthy, degraded, no_agents] }
+                  active: { type: integer }
+                  inactive: { type: integer }
+                  agents: { type: array, items: { type: object } }
+
+  /stats:
+    get:
+      tags: [System]
+      summary: Memory statistics (types, accesses, DB size, relations)
+      responses:
+        "200":
+          description: Statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: { type: integer }
+                  byType: { type: array, items: { type: object } }
+                  accesses24h: { type: integer }
+                  dbSizeKB: { type: integer }
+                  topAccessed: { type: array, items: { type: object } }
+                  relations: { type: integer }
+
+  /widget:
+    get:
+      tags: [System]
+      summary: Compact stats for dashboard embedding
+      responses:
+        "200":
+          description: Widget data
+
+  /stale:
+    get:
+      tags: [System]
+      summary: Stale facts needing review
+      parameters:
+        - name: threshold
+          in: query
+          schema: { type: number, default: 0.3 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        "200":
+          description: Stale facts
+
+  /backup:
+    post:
+      tags: [System]
+      summary: Create SQLite database backup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                agent: { type: string }
+                type: { type: string, default: full }
+      responses:
+        "200":
+          description: Backup created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  action: { type: string }
+                  path: { type: string }
+                  size_kb: { type: integer }
+
+  /restore:
+    post:
+      tags: [System]
+      summary: Restore database from backup (requires server restart)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path: { type: string }
+      responses:
+        "200":
+          description: Database restored
+
+  /backups:
+    get:
+      tags: [System]
+      summary: List available backups
+      responses:
+        "200":
+          description: Backup list
+
+  /gpu/wakeup:
+    post:
+      tags: [System]
+      summary: Wake GPU server via WoL, wait for Ollama, return LLM endpoint
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                max_wait_seconds: { type: integer, default: 120 }
+                prefer_local: { type: boolean, default: true }
+      responses:
+        "200":
+          description: LLM endpoint ready
+
+  /gpu/status:
+    get:
+      tags: [System]
+      summary: Quick health check — is GPU server / Ollama online?
+      responses:
+        "200":
+          description: GPU status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  gpu_host: { type: string }
+                  ollama_url: { type: string }
+                  online: { type: boolean }
+
+  /gpu/wol:
+    post:
+      tags: [System]
+      summary: Send WoL magic packet only (no waiting)
+      responses:
+        "200":
+          description: Packet sent
+
+  /capabilities:
+    get:
+      tags: [System]
+      summary: API self-description — all endpoints, features, agent types
+      responses:
+        "200":
+          description: Full API capability listing
+
+  # ═══════════════════════════════════════════════════════════════════
+  # Inception
+  # ═══════════════════════════════════════════════════════════════════
+  /decay:
+    post:
+      tags: [Inception]
+      summary: Archive stale memories (dry-run by default)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                days: { type: integer, default: 90, minimum: 7, maximum: 365 }
+                max_access: { type: integer, default: 3 }
+                dry_run: { type: boolean, default: true }
+      responses:
+        "200":
+          description: Decay results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  action: { type: string, enum: [dry_run, archived] }
+                  count: { type: integer }
+                  memories: { type: array, items: { type: object } }
+
+  /decay/signals:
+    post:
+      tags: [Inception]
+      summary: Archive old agent signals (configurable max_age_days)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                max_age_days: { type: integer, default: 7 }
+                dry_run: { type: boolean, default: true }
+      responses:
+        "200":
+          description: Signal decay results
+
+  /dream/trigger:
+    post:
+      tags: [Inception]
+      summary: Manually trigger memory consolidation (autoDream)
+      responses:
+        "200":
+          description: Dream completed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  action: { type: string }
+                  stats:
+                    type: object
+                    properties:
+                      duplicates_merged: { type: integer }
+                      stale_archived: { type: integer }
+                      importance_adjusted: { type: integer }
+                      needs_review: { type: integer }
+        "409":
+          description: Dream already running
+
+  /dream/status:
+    get:
+      tags: [Inception]
+      summary: Last dream run status and statistics
+      responses:
+        "200":
+          description: Dream status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  last_run: { type: string, format: date-time, nullable: true }
+                  next_scheduled: { type: string, format: date-time, nullable: true }
+                  status: { type: string }
+                  stats: { type: object, nullable: true }
+                  new_since_last_dream: { type: integer }
+
+  /inception/run:
+    post:
+      tags: [Inception]
+      summary: Run inception knowledge validation (SearXNG + LLM)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                max_memories: { type: integer, default: 20 }
+                max_depth: { type: integer, default: 1 }
+                dry_run: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Inception results or started in background
+        "409":
+          description: Already running
+
+  /inception/status:
+    get:
+      tags: [Inception]
+      summary: Last inception run status and total findings
+      responses:
+        "200":
+          description: Inception status
+
+  /inception/findings:
+    get:
+      tags: [Inception]
+      summary: List inception findings
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+        - name: depth
+          in: query
+          schema: { type: integer }
+        - name: type
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Findings list
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: Optional API key set via BRAINDB_API_KEY env var
+    WebhookSecret:
+      type: apiKey
+      in: header
+      name: X-Webhook-Secret
+      description: Required for webhook endpoints (WEBHOOK_SECRET env var)
+
+  schemas:
+    MemoryType:
+      type: string
+      enum:
+        - fact
+        - project
+        - service
+        - lesson
+        - issue
+        - credential
+        - feedback
+        - decision
+        - note
+        - context
+        - research
+
+    RelationType:
+      type: string
+      enum:
+        - related_to
+        - depends_on
+        - contradicts
+        - supersedes
+        - part_of
+        - causes
+        - implements
+
+    Memory:
+      type: object
+      properties:
+        id: { type: string }
+        type: { $ref: "#/components/schemas/MemoryType" }
+        title: { type: string }
+        content: { type: string }
+        tags: { type: string, description: JSON-encoded array }
+        importance: { type: integer, minimum: 1, maximum: 5 }
+        access_count: { type: integer }
+        confidence: { type: number }
+        freshness: { type: number }
+        version: { type: integer }
+        source: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        superseded_by: { type: string, nullable: true }
+        valid_from: { type: string, format: date-time, nullable: true }
+        valid_to: { type: string, format: date-time, nullable: true }
+        validation_status: { type: string, enum: [unchecked, valid, outdated, incorrect] }
+
+    Agent:
+      type: object
+      properties:
+        agent_id: { type: string }
+        agent_type: { type: string }
+        status: { type: string, enum: [active, inactive] }
+        last_seen: { type: string, format: date-time }
+        cwd: { type: string, nullable: true }
+        current_task: { type: string, nullable: true }
+
+    Claim:
+      type: object
+      properties:
+        id: { type: string }
+        owner: { type: string }
+        scope: { type: string }
+        scope_type: { type: string, enum: [file, dir, project] }
+        expires_at: { type: string, format: date-time }
+        meta: { type: object }
+
+    Handover:
+      type: object
+      properties:
+        id: { type: string }
+        from_agent: { type: string }
+        to_agent: { type: string, nullable: true }
+        project: { type: string }
+        summary: { type: string }
+        status: { type: string }
+        next_steps: { type: array, items: { type: string } }
+        blockers: { type: array, items: { type: string } }
+        files_touched: { type: array, items: { type: string } }
+        created_at: { type: string, format: date-time }
+
+    Entity:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        type: { type: string }
+        aliases: { type: array, items: { type: string } }
+        profile: { type: object }
+        mention_count: { type: integer }
+        created_at: { type: string, format: date-time }
