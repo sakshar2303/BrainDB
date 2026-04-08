@@ -1,0 +1,27 @@
+# Environment
+.env
+
+# Data
+data/
+*.db
+*.db-wal
+*.db-shm
+backups/
+export/
+
+# Dependencies
+node_modules/
+
+# Build
+dist/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log

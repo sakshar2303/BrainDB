@@ -1,0 +1,16 @@
+services:
+  braindb:
+    build: .
+    container_name: braindb
+    restart: unless-stopped
+    ports:
+      - "${BRAINDB_PORT:-3197}:3197"
+    volumes:
+      - braindb_data:/app/data
+    env_file: .env
+    environment:
+      - BRAINDB_PORT=3197
+      - BRAINDB_PATH=/app/data/memories.db
+
+volumes:
+  braindb_data:
