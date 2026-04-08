@@ -1404,6 +1404,6 @@ server.tool(
 );
 
 // ─── Start ──────────────────────────────────────────────────────
-server.version = "1.4.0";
+(server as any).version = "1.4.0";
 const transport = new StdioServerTransport();
 await server.connect(transport);

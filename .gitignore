@@ -39,3 +39,16 @@ PARALLEL_PLAYBOOK.md
 
 # Legacy agents (internal reference only)
 src/agents/legacy/
+
+# Internal docs (keep out of public repo)
+KONZEPT_*.md
+PLAN_*.md
+ANALYSE_*.md
+REVIEW_*.md
+EVOLUTION_*.md
+AGENT_SIGNAL_PROTOCOL.md
+API_CONTRACT.md
+FEATURE_BACKLOG.md
+PARALLEL_PLAYBOOK.md
+CLEANUP_LOG.md
+PR_LAUNCH_PLAN.md
