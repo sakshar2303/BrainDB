@@ -7,10 +7,17 @@ services:
       - "${BRAINDB_PORT:-3197}:3197"
     volumes:
       - braindb_data:/app/data
-    env_file: .env
+    env_file: .env # Loads all variables from .env if present
     environment:
+      # These ensure the container knows where to look for data internally
       - BRAINDB_PORT=3197
       - BRAINDB_PATH=/app/data/memories.db
+      - BRAINDB_BACKUP_DIR=/app/data/backups
+      
+      # You can override .env variables here if needed
+      # - MISTRAL_API_KEY=${MISTRAL_API_KEY}
+      # - OLLAMA_URL=${OLLAMA_URL}
 
 volumes:
   braindb_data:
+    driver: local

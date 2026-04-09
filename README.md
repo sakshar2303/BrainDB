@@ -39,21 +39,29 @@ An open-source project.
 
 ### Docker (recommended)
 
-```bash
-# Clone the repo
-git clone https://github.com/your-org/braindb.git
-cd braindb
+1. **Clone and Configure**:
+   ```bash
+   git clone https://github.com/beckfexx/BrainDB.git
+   cd BrainDB
+   cp .env.example .env
+   # Edit .env to set your BRAINDB_API_KEY and LLM settings
+   ```
 
-# Configure
-cp .env.example .env
-# Edit .env with your settings (at minimum: MISTRAL_API_KEY for LLM features)
+2. **Deploy with Docker Compose**:
+   ```bash
+   docker compose up -d
+   ```
 
-# Start
-docker compose up -d
+**Persistence & Data**:
+BrainDB uses a SQLite database. When running via Docker Compose, a named volume `braindb_data` is created to persist your memories across container restarts. By default, the database is stored at `/app/data/memories.db` inside the container.
 
-# Verify
-curl http://localhost:3197/health
-```
+**Port Mapping**:
+The server runs on port `3197` by default. You can change the host port by setting `BRAINDB_PORT` in your `.env` file.
+
+3. **Verify**:
+   ```bash
+   curl http://localhost:3197/health
+   ```
 
 ### Bare Metal (Bun)
 
