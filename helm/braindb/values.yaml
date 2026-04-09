@@ -1,0 +1,62 @@
+# Default values for braindb.
+# This is a YAML-formatted file.
+
+replicaCount: 1
+
+image:
+  repository: sakshar2303/braindb
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: ""
+
+nameOverride: ""
+fullnameOverride: ""
+
+service:
+  type: ClusterIP
+  port: 3197
+
+# BrainDB Configuration
+config:
+  # Refer to .env.example for all available variables
+  api_key: ""
+  mistral_api_key: ""
+  ollama_url: "http://localhost:11434" # Default for sidecar
+  searxng_url: "http://searxng.searxng.svc.cluster.local:8080"
+
+# persistence for SQLite database
+persistence:
+  enabled: true
+  storageClass: "standard"
+  accessMode: ReadWriteOnce
+  size: 10Gi
+  mountPath: /app/data
+
+# Ollama Sidecar (Optional)
+ollama:
+  enabled: false
+  image:
+    repository: ollama/ollama
+    tag: latest
+  resources:
+    limits:
+      cpu: 2
+      memory: 4Gi
+      # nvidia.com/gpu: 1 # Uncomment if you have GPU nodes
+    requests:
+      cpu: 1
+      memory: 2Gi
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 200m
+    memory: 256Mi
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}

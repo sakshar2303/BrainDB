@@ -63,19 +63,26 @@ The server runs on port `3197` by default. You can change the host port by setti
    curl http://localhost:3197/health
    ```
 
-### Bare Metal (Bun)
+### Kubernetes (Helm)
 
-```bash
-# Prerequisites: Bun >= 1.0 or Node.js >= 22
-bun install
-cp .env.example .env
+1. **Navigate to chart**:
+   ```bash
+   cd helm/braindb
+   ```
 
-# Start the API server
-bun run start
+2. **Configure values**:
+   Edit `values.yaml` to enable the Ollama sidecar or adjust persistence settings:
+   ```yaml
+   ollama:
+     enabled: true
+   persistence:
+     size: 10Gi
+   ```
 
-# Or run the MCP server (stdio)
-bun run mcp
-```
+3. **Install**:
+   ```bash
+   helm install braindb .
+   ```
 
 ## Architecture
 
