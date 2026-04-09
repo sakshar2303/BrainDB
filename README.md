@@ -182,6 +182,9 @@ BrainDB exposes 51 MCP tools for AI assistants:
 - `braindb_ask` -- RAG-powered Q&A
 - `braindb_stats` / `braindb_export` / `braindb_backup` -- Operations
 
+### Cursor IDE Integration
+See [**docs/cursor-mcp.md**](docs/cursor-mcp.md) for a detailed guide and example `.cursor/mcp.json` configuration.
+
 Configure in your MCP client:
 ```json
 {

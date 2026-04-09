@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "braindb": {
+      "command": "bun",
+      "args": ["run", "src/mcp-client.ts"],
+      "env": {
+        "BRAINDB_URL": "http://localhost:3197",
+        "BRAINDB_API_TOKEN": "your-api-token-if-any"
+      }
+    }
+  }
+}
